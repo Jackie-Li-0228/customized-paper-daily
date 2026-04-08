@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.config import get_settings
@@ -385,6 +385,39 @@ def list_recommendations(db: Session, project_id: int) -> list[Recommendation]:
             .order_by(Recommendation.score.desc(), Recommendation.recommended_at.desc())
         ).all()
     )
+
+
+def list_paper_library(
+    db: Session,
+    project_id: int,
+    status: str = "all",
+    query: str = "",
+) -> list[Recommendation]:
+    stmt = (
+        select(Recommendation)
+        .join(Paper, Paper.id == Recommendation.paper_id)
+        .options(selectinload(Recommendation.paper))
+        .where(Recommendation.project_id == project_id)
+    )
+
+    if status == "all":
+        stmt = stmt.where(Recommendation.status.in_(["saved", "already_read", "rejected"]))
+    elif status in {"saved", "already_read", "rejected"}:
+        stmt = stmt.where(Recommendation.status == status)
+
+    normalized_query = query.strip()
+    if normalized_query:
+        like = f"%{normalized_query}%"
+        stmt = stmt.where(
+            or_(
+                Paper.title.ilike(like),
+                Paper.authors.ilike(like),
+                Paper.venue_name.ilike(like),
+            )
+        )
+
+    stmt = stmt.order_by(Recommendation.recommended_at.desc())
+    return list(db.scalars(stmt).all())
 
 
 def update_recommendation_status(

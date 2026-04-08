@@ -494,8 +494,53 @@
         gap: 12px;
       }
 
+      .topbar-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .tab-nav {
+        display: inline-flex;
+        gap: 8px;
+        padding: 4px;
+        border-radius: 999px;
+        background: #f1eadc;
+      }
+
+      .tab-button {
+        background: transparent;
+        color: var(--muted);
+        border: none;
+        padding: 8px 12px;
+      }
+
+      .tab-button.active {
+        background: var(--panel);
+        color: var(--ink);
+        box-shadow: 0 2px 8px rgba(57, 45, 24, 0.08);
+      }
+
       .recommendation-status-wrap {
         margin: 12px 0 10px;
+      }
+
+      .panel-view[hidden] {
+        display: none;
+      }
+
+      .library-controls {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 8px 0 14px;
+      }
+
+      .library-controls select,
+      .library-controls input {
+        width: auto;
+        min-width: 170px;
       }
 
       .loading-banner {
@@ -853,29 +898,51 @@
       <section class="recommendations-section">
         <div class="card panel">
           <div class="recommendation-topbar">
-            <h2 style="margin: 0;">Recommendations</h2>
+            <div class="topbar-left">
+              <h2 style="margin: 0;">Paper Workspace</h2>
+              <div class="tab-nav">
+                <button id="tab-recommendations" class="tab-button active" type="button">Recommendations</button>
+                <button id="tab-library" class="tab-button" type="button">Paper Library</button>
+              </div>
+            </div>
             <a href="/docs" target="_blank" rel="noreferrer">API docs</a>
           </div>
-          <div class="recommendation-status-wrap">
-            <div id="recommendation-loading" class="loading-banner">
-              <div class="loading-header">
-                <div class="loading-label">
-                  <span class="spinner"></span>
-                  <span>
-                    Refreshing recommendations
-                    <span class="ellipsis"><span>.</span><span>.</span><span>.</span></span>
-                  </span>
+          <div id="panel-recommendations" class="panel-view">
+            <div class="recommendation-status-wrap">
+              <div id="recommendation-loading" class="loading-banner">
+                <div class="loading-header">
+                  <div class="loading-label">
+                    <span class="spinner"></span>
+                    <span>
+                      Refreshing recommendations
+                      <span class="ellipsis"><span>.</span><span>.</span><span>.</span></span>
+                    </span>
+                  </div>
+                  <strong id="loading-progress-text">0%</strong>
                 </div>
-                <strong id="loading-progress-text">0%</strong>
+                <div class="progress-track">
+                  <div id="loading-progress-bar" class="progress-bar"></div>
+                </div>
+                <div id="loading-phase-text" class="loading-meta">Queued refresh job.</div>
               </div>
-              <div class="progress-track">
-                <div id="loading-progress-bar" class="progress-bar"></div>
-              </div>
-              <div id="loading-phase-text" class="loading-meta">Queued refresh job.</div>
+              <div id="status" class="status"></div>
             </div>
-            <div id="status" class="status"></div>
+            <div id="recommendations" class="recommendations" style="margin-top: 12px;"></div>
           </div>
-          <div id="recommendations" class="recommendations" style="margin-top: 12px;"></div>
+          <div id="panel-library" class="panel-view" hidden>
+            <div class="library-controls">
+              <select id="library-status-filter">
+                <option value="all">All handled papers</option>
+                <option value="saved">Saved</option>
+                <option value="already_read">Already read</option>
+                <option value="rejected">Rejected</option>
+              </select>
+              <input id="library-search" placeholder="Search title, author, venue">
+              <button id="library-refresh" class="secondary" type="button">Refresh library</button>
+            </div>
+            <div id="library-empty-status" class="status"></div>
+            <div id="paper-library" class="recommendations"></div>
+          </div>
         </div>
       </section>
     </div>
@@ -932,6 +999,7 @@
         slashMenuVisible: false,
         slashMenuItems: [],
         slashMenuIndex: 0,
+        activePaperTab: "recommendations",
       };
 
       const els = {
@@ -945,6 +1013,15 @@
         loadingProgressText: document.getElementById("loading-progress-text"),
         loadingProgressBar: document.getElementById("loading-progress-bar"),
         loadingPhaseText: document.getElementById("loading-phase-text"),
+        tabRecommendations: document.getElementById("tab-recommendations"),
+        tabLibrary: document.getElementById("tab-library"),
+        panelRecommendations: document.getElementById("panel-recommendations"),
+        panelLibrary: document.getElementById("panel-library"),
+        paperLibrary: document.getElementById("paper-library"),
+        libraryStatusFilter: document.getElementById("library-status-filter"),
+        librarySearch: document.getElementById("library-search"),
+        libraryRefresh: document.getElementById("library-refresh"),
+        libraryEmptyStatus: document.getElementById("library-empty-status"),
         diagFetchedCount: document.getElementById("diag-fetched-count"),
         diagUniqueCount: document.getElementById("diag-unique-count"),
         diagAnalyzedCount: document.getElementById("diag-analyzed-count"),
@@ -1017,6 +1094,24 @@
       function setStatus(message, isError = false) {
         els.status.textContent = message;
         els.status.classList.toggle("error", isError);
+      }
+
+      function setActivePaperTab(tab) {
+        state.activePaperTab = tab;
+        const recommendationActive = tab === "recommendations";
+        els.tabRecommendations.classList.toggle("active", recommendationActive);
+        els.tabLibrary.classList.toggle("active", !recommendationActive);
+        els.panelRecommendations.hidden = !recommendationActive;
+        els.panelLibrary.hidden = recommendationActive;
+      }
+
+      function setActivePaperTab(tab) {
+        state.activePaperTab = tab;
+        const recommendationActive = tab === "recommendations";
+        els.tabRecommendations.classList.toggle("active", recommendationActive);
+        els.tabLibrary.classList.toggle("active", !recommendationActive);
+        els.panelRecommendations.hidden = !recommendationActive;
+        els.panelLibrary.hidden = recommendationActive;
       }
 
       function setRecommendationsLoading(active) {
@@ -1232,6 +1327,34 @@
         return `https://www.alphaxiv.org/abs/${paper.source_id}`;
       }
 
+      function paperActionButtons(rec) {
+        const statuses = [
+          ["saved", "Save", "secondary"],
+          ["already_read", "Already read", "secondary"],
+          ["rejected", "Reject", "warning"],
+        ];
+        return statuses.map(([status, label, klass]) => `
+          <button class="${klass}" data-rec-id="${rec.id}" data-status="${status}">${label}</button>
+        `).join("");
+      }
+
+      function attachRecommendationButtons(container, afterUpdate) {
+        for (const button of container.querySelectorAll("button[data-rec-id]")) {
+          button.addEventListener("click", async () => {
+            try {
+              await request(`/recommendations/${button.dataset.recId}/feedback`, {
+                method: "POST",
+                body: JSON.stringify({ status: button.dataset.status }),
+              });
+              await afterUpdate();
+              setStatus(`Updated recommendation ${button.dataset.recId} to ${button.dataset.status}.`);
+            } catch (error) {
+              setStatus(error.message, true);
+            }
+          });
+        }
+      }
+
       function renderRecommendations(items) {
         if (!items.length) {
           els.recommendations.innerHTML = `<div class="empty">No recommendations yet. Refresh the selected project to fetch new papers.</div>`;
@@ -1257,24 +1380,53 @@
               ${getAlphaXivUrl(rec.paper) ? `<a href="${getAlphaXivUrl(rec.paper)}" target="_blank" rel="noreferrer">Open in AlphaXiv</a>` : ""}
             </div>
             <div class="row" style="margin-top: 12px;">
-              ${feedbackButtons(rec)}
+              ${paperActionButtons(rec)}
             </div>
           </article>
         `).join("");
-        for (const button of els.recommendations.querySelectorAll("button[data-rec-id]")) {
-          button.addEventListener("click", async () => {
-            try {
-              await request(`/recommendations/${button.dataset.recId}/feedback`, {
-                method: "POST",
-                body: JSON.stringify({ status: button.dataset.status }),
-              });
-              await loadRecommendations();
-              setStatus(`Updated recommendation ${button.dataset.recId} to ${button.dataset.status}.`);
-            } catch (error) {
-              setStatus(error.message, true);
-            }
-          });
+        attachRecommendationButtons(els.recommendations, async () => {
+          await loadRecommendations();
+          if (state.activePaperTab === "library") {
+            await loadPaperLibrary();
+          }
+        });
+      }
+
+      function renderPaperLibrary(items) {
+        if (!items.length) {
+          els.libraryEmptyStatus.textContent = "No handled papers match the current filter.";
+          els.paperLibrary.innerHTML = "";
+          return;
         }
+        els.libraryEmptyStatus.textContent = "";
+        els.paperLibrary.innerHTML = items.map((rec) => `
+          <article class="recommendation">
+            <div class="meta">status ${rec.status} · score ${Number(rec.score).toFixed(1)}</div>
+            <h3>${rec.paper.title}</h3>
+            <div class="meta">${rec.paper.publication_date || rec.paper.year || "unknown date"} · ${rec.paper.source}</div>
+            <div class="meta" style="margin-top: 4px;">${rec.paper.authors || "Authors unavailable"}</div>
+            <div class="meta" style="margin-top: 4px;">
+              ${[
+                rec.paper.venue_name || "",
+                rec.paper.ccf_rank ? `CCF ${rec.paper.ccf_rank}` : "",
+                rec.paper.ccf_category || "",
+                rec.paper.presentation_type || "",
+              ].filter(Boolean).join(" · ") || "Venue metadata pending"}
+            </div>
+            <p class="reason">${rec.reason}</p>
+            <div class="row">
+              <a href="${rec.paper.url}" target="_blank" rel="noreferrer">Open paper</a>
+              ${getAlphaXivUrl(rec.paper) ? `<a href="${getAlphaXivUrl(rec.paper)}" target="_blank" rel="noreferrer">Open in AlphaXiv</a>` : ""}
+            </div>
+            <div class="row" style="margin-top: 12px;">
+              ${paperActionButtons(rec)}
+            </div>
+          </article>
+        `).join("");
+        attachRecommendationButtons(els.paperLibrary, async () => {
+          await loadPaperLibrary();
+          await loadRecommendations();
+        });
       }
 
       async function loadProjects(selectedId = null) {
@@ -1290,6 +1442,7 @@
         } else {
           renderProject(null);
           renderRecommendations([]);
+          renderPaperLibrary([]);
           resetDiagnostics();
         }
       }
@@ -1306,6 +1459,7 @@
           setAssistantBusy(false, "Ready.");
         }
         await loadRecommendations();
+        await loadPaperLibrary();
       }
 
       async function loadRecommendations() {
@@ -1315,6 +1469,17 @@
         }
         const items = await request(`/recommendations/project/${state.selectedProjectId}`);
         renderRecommendations(items);
+      }
+
+      async function loadPaperLibrary() {
+        if (!state.selectedProjectId) {
+          renderPaperLibrary([]);
+          return;
+        }
+        const status = encodeURIComponent(els.libraryStatusFilter.value);
+        const query = encodeURIComponent(els.librarySearch.value.trim());
+        const items = await request(`/recommendations/project/${state.selectedProjectId}/library?status=${status}&query=${query}`);
+        renderPaperLibrary(items);
       }
 
       document.getElementById("create-project").addEventListener("click", async () => {
@@ -1358,6 +1523,25 @@
       els.assistantToggle.addEventListener("click", openAssistantDrawer);
       els.assistantClose.addEventListener("click", closeAssistantDrawer);
       els.assistantScrim.addEventListener("click", closeAssistantDrawer);
+      els.tabRecommendations.addEventListener("click", () => {
+        setActivePaperTab("recommendations");
+      });
+      els.tabLibrary.addEventListener("click", async () => {
+        setActivePaperTab("library");
+        await loadPaperLibrary();
+      });
+      els.libraryStatusFilter.addEventListener("change", async () => {
+        await loadPaperLibrary();
+      });
+      els.libraryRefresh.addEventListener("click", async () => {
+        await loadPaperLibrary();
+      });
+      els.librarySearch.addEventListener("keydown", async (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          await loadPaperLibrary();
+        }
+      });
       els.assistantInput.addEventListener("input", renderSlashMenu);
       els.assistantInput.addEventListener("keydown", (event) => {
         if (!state.slashMenuVisible) {
@@ -1471,6 +1655,7 @@
           const result = await pollRefreshTask(job.task_id);
           renderDiagnostics(result);
           await loadRecommendations();
+          await loadPaperLibrary();
           const warnings = (result.warnings || []).length
             ? ` Warnings: ${result.warnings.join(" | ")}`
             : "";
@@ -1523,6 +1708,7 @@
       });
 
       resetDiagnostics();
+      setActivePaperTab("recommendations");
       renderAssistantMessages();
       setAssistantBusy(false, "Ready.");
       loadProjects().catch((error) => setStatus(error.message, true));

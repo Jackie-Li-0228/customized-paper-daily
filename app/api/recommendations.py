@@ -1,9 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.db.base import get_db
 from app.models.schemas import RecommendationFeedback, RecommendationRead
-from app.services.recommendations import list_recommendations, update_recommendation_status
+from app.services.recommendations import (
+    list_paper_library,
+    list_recommendations,
+    update_recommendation_status,
+)
 
 router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 
@@ -11,6 +15,16 @@ router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 @router.get("/project/{project_id}", response_model=list[RecommendationRead])
 def list_recommendations_endpoint(project_id: int, db: Session = Depends(get_db)):
     return list_recommendations(db, project_id)
+
+
+@router.get("/project/{project_id}/library", response_model=list[RecommendationRead])
+def list_paper_library_endpoint(
+    project_id: int,
+    status: str = Query(default="all"),
+    query: str = Query(default=""),
+    db: Session = Depends(get_db),
+):
+    return list_paper_library(db, project_id, status=status, query=query)
 
 
 @router.post("/{recommendation_id}/feedback", response_model=RecommendationRead)

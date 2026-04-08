@@ -9,6 +9,7 @@ def test_root_page_is_available():
     assert response.status_code == 200
     assert "Customized Paper Daily" in response.text
     assert "Project Assistant" in response.text
+    assert "Paper Library" in response.text
 
 
 def test_projects_list_endpoint_exists():
@@ -55,3 +56,61 @@ def test_agent_chat_accepts_history_payload():
     )
     assert response.status_code == 200
     assert "message" in response.json()
+
+
+def test_paper_library_endpoint_returns_only_handled_items():
+    client = TestClient(app)
+    create_response = client.post(
+        "/projects",
+        json={
+            "name": "demo",
+            "main_goal": "Track robot view synthesis papers",
+            "notes": "",
+        },
+    )
+    project_id = create_response.json()["id"]
+
+    from app.db.base import SessionLocal
+    from app.db.models import Paper, Recommendation
+    from app.services.dedupe import title_hash
+
+    db = SessionLocal()
+    paper_saved = Paper(
+        title="Saved Paper",
+        abstract="",
+        authors="Alice",
+        year=2025,
+        publication_date="2025-01-01",
+        source="arxiv",
+        source_id="2501.00001",
+        doi=None,
+        url="https://arxiv.org/abs/2501.00001",
+        title_norm_hash=title_hash("Saved Paper"),
+    )
+    paper_new = Paper(
+        title="New Paper",
+        abstract="",
+        authors="Bob",
+        year=2025,
+        publication_date="2025-01-02",
+        source="openalex",
+        source_id="W123",
+        doi="10.1000/example",
+        url="https://openalex.org/W123",
+        title_norm_hash=title_hash("New Paper"),
+    )
+    db.add(paper_saved)
+    db.add(paper_new)
+    db.commit()
+    db.refresh(paper_saved)
+    db.refresh(paper_new)
+    db.add(Recommendation(project_id=project_id, paper_id=paper_saved.id, reason="saved", score=1.0, status="saved"))
+    db.add(Recommendation(project_id=project_id, paper_id=paper_new.id, reason="new", score=1.0, status="new"))
+    db.commit()
+    db.close()
+
+    response = client.get(f"/recommendations/project/{project_id}/library?status=all")
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload) == 1
+    assert payload[0]["status"] == "saved"
