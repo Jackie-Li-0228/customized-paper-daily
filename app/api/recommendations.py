@@ -1,0 +1,25 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.db.base import get_db
+from app.models.schemas import RecommendationFeedback, RecommendationRead
+from app.services.recommendations import list_recommendations, update_recommendation_status
+
+router = APIRouter(prefix="/recommendations", tags=["recommendations"])
+
+
+@router.get("/project/{project_id}", response_model=list[RecommendationRead])
+def list_recommendations_endpoint(project_id: int, db: Session = Depends(get_db)):
+    return list_recommendations(db, project_id)
+
+
+@router.post("/{recommendation_id}/feedback", response_model=RecommendationRead)
+def update_recommendation_feedback_endpoint(
+    recommendation_id: int,
+    payload: RecommendationFeedback,
+    db: Session = Depends(get_db),
+):
+    try:
+        return update_recommendation_status(db, recommendation_id, payload.status)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

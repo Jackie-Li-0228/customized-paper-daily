@@ -1,0 +1,1531 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Customized Paper Daily</title>
+    <style>
+      :root {
+        --bg: #f4efe6;
+        --panel: #fffaf2;
+        --ink: #1b1c18;
+        --muted: #5f665b;
+        --line: #d5c9b4;
+        --accent: #0d7a5f;
+        --accent-2: #ba5a31;
+        --warning: #8a2e1d;
+        --shadow: 0 14px 38px rgba(57, 45, 24, 0.12);
+        --assistant-width: min(440px, 92vw);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "Iowan Old Style", "Palatino Linotype", serif;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at top left, rgba(186, 90, 49, 0.12), transparent 32%),
+          linear-gradient(180deg, #f8f2e7 0%, var(--bg) 100%);
+      }
+
+      .shell {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 24px;
+        transition: margin-right 180ms ease;
+      }
+
+      body.drawer-open .shell {
+        margin-right: calc(var(--assistant-width) + 24px);
+      }
+
+      .hero {
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 20px;
+        align-items: stretch;
+        margin-bottom: 20px;
+      }
+
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        box-shadow: var(--shadow);
+      }
+
+      .hero-copy {
+        padding: 28px;
+      }
+
+      .kicker {
+        margin: 0 0 10px;
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent-2);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(1.75rem, 3.2vw, 3.4rem);
+        line-height: 0.94;
+        letter-spacing: -0.04em;
+      }
+
+      .hero-copy p {
+        margin: 16px 0 0;
+        max-width: 58ch;
+        color: var(--muted);
+        font-size: 1.02rem;
+      }
+
+      .hero-meta {
+        padding: 24px;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+        align-content: start;
+      }
+
+      .stat {
+        padding: 16px;
+        border-radius: 18px;
+        background: #f7f1e4;
+        border: 1px solid var(--line);
+      }
+
+      .stat-label {
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .stat-value {
+        margin-top: 8px;
+        font-size: 1.6rem;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 320px minmax(0, 1fr);
+        gap: 20px;
+      }
+
+      .recommendations-section {
+        margin-top: 20px;
+      }
+
+      .panel {
+        padding: 16px;
+      }
+
+      .sticky-panel {
+        position: static;
+      }
+
+      .panel h2 {
+        margin: 0 0 12px;
+        font-size: 1.2rem;
+      }
+
+      .subtle {
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+
+      .stack {
+        display: grid;
+        gap: 10px;
+      }
+
+      .left-stack {
+        align-content: start;
+        position: sticky;
+        top: 18px;
+        z-index: 2;
+      }
+
+      .assistant-toggle {
+        position: fixed;
+        right: 24px;
+        bottom: 24px;
+        z-index: 40;
+        box-shadow: var(--shadow);
+      }
+
+      .drawer-scrim {
+        position: fixed;
+        inset: 0;
+        opacity: 0;
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      .drawer-scrim.open {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .assistant-drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: var(--assistant-width);
+        height: 100vh;
+        background: var(--panel);
+        border-left: 1px solid var(--line);
+        box-shadow: -16px 0 40px rgba(57, 45, 24, 0.14);
+        transform: translateX(100%);
+        transition: transform 180ms ease;
+        z-index: 45;
+        display: grid;
+        grid-template-rows: auto auto 1fr auto;
+      }
+
+      .assistant-drawer.open {
+        transform: translateX(0);
+      }
+
+      .assistant-head {
+        padding: 18px 18px 10px;
+        display: flex;
+        align-items: start;
+        justify-content: space-between;
+        gap: 12px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .assistant-subhead {
+        padding: 12px 18px;
+        border-bottom: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
+      .assistant-messages {
+        overflow: auto;
+        padding: 16px 18px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+        background:
+          radial-gradient(circle at top right, rgba(13, 122, 95, 0.06), transparent 30%),
+          linear-gradient(180deg, #fffaf2 0%, #f7f0e4 100%);
+      }
+
+      .chat-bubble {
+        max-width: 92%;
+        padding: 12px 14px;
+        border-radius: 18px;
+        line-height: 1.45;
+        border: 1px solid var(--line);
+      }
+
+      .chat-bubble h1,
+      .chat-bubble h2,
+      .chat-bubble h3,
+      .chat-bubble h4 {
+        margin: 0 0 0.6em;
+        line-height: 1.2;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      .chat-bubble h1 {
+        font-size: 1.18rem;
+      }
+
+      .chat-bubble h2 {
+        font-size: 1.08rem;
+      }
+
+      .chat-bubble h3 {
+        font-size: 1rem;
+      }
+
+      .chat-bubble h4 {
+        font-size: 0.95rem;
+      }
+
+      .chat-bubble hr {
+        border: none;
+        border-top: 1px solid var(--line);
+        margin: 0.9em 0;
+      }
+
+      .chat-bubble p {
+        margin: 0 0 0.7em;
+      }
+
+      .chat-bubble p:last-child {
+        margin-bottom: 0;
+      }
+
+      .chat-bubble ul,
+      .chat-bubble ol {
+        margin: 0.5em 0 0.8em 1.2em;
+        padding: 0;
+      }
+
+      .chat-bubble li + li {
+        margin-top: 0.25em;
+      }
+
+      .chat-bubble pre {
+        margin: 0.8em 0;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: #f3ecdf;
+        border: 1px solid var(--line);
+        overflow: auto;
+      }
+
+      .chat-bubble code {
+        font-family: "SFMono-Regular", ui-monospace, monospace;
+        font-size: 0.92em;
+      }
+
+      .chat-bubble :not(pre) > code {
+        padding: 0.1em 0.35em;
+        border-radius: 8px;
+        background: rgba(27, 28, 24, 0.06);
+      }
+
+      .chat-bubble blockquote {
+        margin: 0.8em 0;
+        padding-left: 12px;
+        border-left: 3px solid var(--line);
+        color: var(--muted);
+      }
+
+      .chat-bubble.user {
+        margin-left: auto;
+        background: #e0f0e8;
+      }
+
+      .chat-bubble.assistant {
+        background: #fffdf8;
+      }
+
+      .assistant-compose {
+        padding: 14px 18px 18px;
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+        display: grid;
+        gap: 10px;
+      }
+
+      .assistant-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .assistant-status .spinner {
+        width: 14px;
+        height: 14px;
+      }
+
+      .send-loading {
+        opacity: 0.7;
+        cursor: default;
+      }
+
+      .assistant-input-wrap {
+        position: relative;
+      }
+
+      .slash-menu {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: calc(100% + 8px);
+        display: none;
+        background: #fffdf8;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .slash-menu.open {
+        display: block;
+      }
+
+      .slash-item {
+        width: 100%;
+        text-align: left;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        padding: 12px 14px;
+        display: grid;
+        gap: 4px;
+      }
+
+      .slash-item:hover,
+      .slash-item.active {
+        background: #eef5f1;
+      }
+
+      .slash-title {
+        font-family: "SFMono-Regular", ui-monospace, monospace;
+        font-size: 0.9rem;
+      }
+
+      .slash-desc {
+        color: var(--muted);
+        font-size: 0.84rem;
+      }
+
+      label {
+        display: grid;
+        gap: 6px;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+
+      input,
+      textarea,
+      select,
+      button {
+        font: inherit;
+      }
+
+      input,
+      textarea,
+      select {
+        width: 100%;
+        padding: 11px 12px;
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        background: #fffdf8;
+        color: var(--ink);
+      }
+
+      textarea {
+        min-height: 92px;
+        resize: vertical;
+      }
+
+      button {
+        padding: 11px 14px;
+        border-radius: 999px;
+        border: none;
+        cursor: pointer;
+        transition: transform 120ms ease, opacity 120ms ease;
+      }
+
+      button:hover {
+        transform: translateY(-1px);
+      }
+
+      .primary {
+        background: var(--accent);
+        color: white;
+      }
+
+      .secondary {
+        background: #ebe3d2;
+        color: var(--ink);
+      }
+
+      .warning {
+        background: #f2dcd6;
+        color: var(--warning);
+      }
+
+      .ghost {
+        background: transparent;
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+
+      .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .control-primary-action {
+        margin-top: 6px;
+      }
+
+      .pill-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .pill {
+        padding: 6px 10px;
+        border-radius: 999px;
+        font-size: 0.88rem;
+        background: #efe6d4;
+        border: 1px solid var(--line);
+      }
+
+      .pill.main {
+        background: #ddeee7;
+      }
+
+      .pill.side {
+        background: #eef0d9;
+      }
+
+      .pill.negative {
+        background: #f4dbd2;
+      }
+
+      .recommendations {
+        display: grid;
+        gap: 12px;
+      }
+
+      .recommendation-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .recommendation-status-wrap {
+        margin: 12px 0 10px;
+      }
+
+      .loading-banner {
+        display: none;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 11px 14px;
+        border-radius: 14px;
+        background: #edf5f1;
+        border: 1px solid #c7ded6;
+        color: var(--accent);
+      }
+
+      .loading-banner.active {
+        display: inline-flex;
+      }
+
+      .spinner {
+        width: 16px;
+        height: 16px;
+        border: 2px solid rgba(13, 122, 95, 0.18);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+        flex: 0 0 auto;
+      }
+
+      .ellipsis {
+        display: inline-flex;
+        min-width: 18px;
+      }
+
+      .loading-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .loading-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .progress-track {
+        width: 100%;
+        height: 9px;
+        border-radius: 999px;
+        background: rgba(13, 122, 95, 0.14);
+        overflow: hidden;
+      }
+
+      .progress-bar {
+        width: 0%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #0d7a5f 0%, #2aa883 100%);
+        transition: width 180ms ease;
+      }
+
+      .loading-meta {
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+
+      .ellipsis span {
+        opacity: 0.18;
+        animation: blink 1.2s infinite;
+      }
+
+      .ellipsis span:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+
+      .ellipsis span:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+
+      .recommendation {
+        padding: 18px;
+        border-radius: 20px;
+        border: 1px solid var(--line);
+        background: #fffdf8;
+      }
+
+      .recommendation h3 {
+        margin: 0 0 8px;
+        font-size: 1.18rem;
+      }
+
+      .meta {
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
+      .reason {
+        margin: 12px 0;
+        line-height: 1.45;
+      }
+
+      .empty {
+        padding: 12px;
+        border: 1px dashed var(--line);
+        border-radius: 18px;
+        color: var(--muted);
+      }
+
+      .status {
+        color: var(--muted);
+        padding: 4px 2px 0;
+        line-height: 1.3;
+      }
+
+      .status.error {
+        color: var(--warning);
+      }
+
+      .agent-box {
+        margin-top: 0;
+      }
+
+      .diagnostics {
+        display: grid;
+        gap: 10px;
+      }
+
+      .diag-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+
+      .diag-box {
+        padding: 12px;
+        border-radius: 16px;
+        background: #f7f1e4;
+        border: 1px solid var(--line);
+      }
+
+      .collapsible-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .compact-head {
+        margin-bottom: 0;
+      }
+
+      .collapsible-body[hidden] {
+        display: none;
+      }
+
+      .occluded-under-control {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        max-height: 0;
+        margin: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        border-width: 0;
+      }
+
+      .shadow-fade-card {
+        max-height: 520px;
+        overflow: hidden;
+        transition:
+          box-shadow 140ms ease,
+          opacity 140ms ease,
+          visibility 140ms ease,
+          max-height 180ms ease,
+          margin 180ms ease,
+          padding 180ms ease,
+          border-width 180ms ease;
+      }
+
+      pre {
+        margin: 0;
+        white-space: pre-wrap;
+        line-height: 1.45;
+        font-family: "SFMono-Regular", ui-monospace, monospace;
+        font-size: 0.9rem;
+      }
+
+      a {
+        color: var(--accent);
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes blink {
+        0%, 80%, 100% {
+          opacity: 0.18;
+        }
+        40% {
+          opacity: 1;
+        }
+      }
+
+      @media (max-width: 980px) {
+        .hero,
+        .grid {
+          grid-template-columns: 1fr;
+        }
+
+        .diag-grid {
+          grid-template-columns: 1fr 1fr;
+        }
+
+        .left-stack {
+          position: static;
+        }
+
+        .assistant-toggle {
+          right: 16px;
+          bottom: 16px;
+        }
+
+        body.drawer-open .shell {
+          margin-right: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <section class="hero">
+        <div class="card hero-copy">
+          <p class="kicker">Research Command Deck</p>
+          <h1>Track One Project. Keep Finding the Right Papers.</h1>
+          <p>
+            This console helps you maintain a project profile, add main and side topics,
+            refresh paper recommendations, and avoid repeated recommendations.
+          </p>
+        </div>
+        <div class="card hero-meta">
+          <div class="stat">
+            <div class="stat-label">Service</div>
+            <div class="stat-value">Customized Paper Daily</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Mode</div>
+            <div class="stat-value">Project-aware MVP</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Sources</div>
+            <div class="stat-value">arXiv + OpenAlex</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Agent</div>
+            <div class="stat-value">OpenAI-compatible</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid">
+        <div class="stack left-stack">
+          <div class="card panel sticky-panel">
+            <h2>Project Control</h2>
+            <div class="stack">
+              <label>
+                Selected project
+                <select id="project-select"></select>
+              </label>
+              <button class="primary control-primary-action" id="refresh-recommendations">Refresh recommendations</button>
+              <div class="collapsible-head compact-head">
+                <span class="subtle">Topic tools</span>
+                <button class="ghost" id="toggle-add-topic" type="button" aria-expanded="false">
+                  Add topic
+                </button>
+              </div>
+              <div id="add-topic-body" class="collapsible-body" hidden>
+                <div class="stack">
+                  <label>
+                    Add topic
+                    <input id="topic-value" placeholder="inference efficiency">
+                  </label>
+                  <div class="row">
+                    <select id="topic-kind">
+                      <option value="main">main</option>
+                      <option value="side" selected>side</option>
+                      <option value="negative">negative</option>
+                    </select>
+                    <input id="topic-weight" type="number" step="0.1" min="0" value="1.0">
+                  </div>
+                  <button class="secondary" id="add-topic">Add topic</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card panel shadow-fade-card">
+            <div class="collapsible-head">
+              <h2 style="margin: 0;">Create Project</h2>
+              <button class="ghost" id="toggle-create-project" type="button" aria-expanded="false">
+                New project
+              </button>
+            </div>
+            <div id="create-project-body" class="collapsible-body" hidden>
+              <div class="stack" style="margin-top: 12px;">
+                <label>
+                  Project name
+                  <input id="project-name" placeholder="test-time scaling tracker">
+                </label>
+                <label>
+                  Main goal
+                  <textarea id="project-goal" placeholder="Track recent work on test-time scaling for reasoning"></textarea>
+                </label>
+                <label>
+                  Notes
+                  <textarea id="project-notes" placeholder="Nearby interests, deadlines, constraints"></textarea>
+                </label>
+                <button class="primary" id="create-project">Create project</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="stack">
+          <div class="card panel">
+            <h2>Project Snapshot</h2>
+            <div id="project-summary" class="subtle">No project selected yet.</div>
+            <div id="project-generated-tags" class="pill-list" style="margin-top: 12px;"></div>
+            <div id="project-topics" class="pill-list" style="margin-top: 12px;"></div>
+          </div>
+
+          <div class="card panel">
+            <h2>Refresh Diagnostics</h2>
+            <div class="diagnostics">
+              <div class="diag-grid">
+                <div class="diag-box"><div class="stat-label">Fetched</div><div id="diag-fetched-count">0</div></div>
+                <div class="diag-box"><div class="stat-label">Unique</div><div id="diag-unique-count">0</div></div>
+                <div class="diag-box"><div class="stat-label">Analyzed</div><div id="diag-analyzed-count">0</div></div>
+              </div>
+              <div class="diag-grid">
+                <div class="diag-box"><div class="stat-label">Source policy</div><div id="diag-source-policy">balanced</div></div>
+                <div class="diag-box"><div class="stat-label">arXiv fetched</div><div id="diag-arxiv-count">0</div></div>
+                <div class="diag-box"><div class="stat-label">OpenAlex fetched</div><div id="diag-openalex-count">0</div></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <section class="recommendations-section">
+        <div class="card panel">
+          <div class="recommendation-topbar">
+            <h2 style="margin: 0;">Recommendations</h2>
+            <a href="/docs" target="_blank" rel="noreferrer">API docs</a>
+          </div>
+          <div class="recommendation-status-wrap">
+            <div id="recommendation-loading" class="loading-banner">
+              <div class="loading-header">
+                <div class="loading-label">
+                  <span class="spinner"></span>
+                  <span>
+                    Refreshing recommendations
+                    <span class="ellipsis"><span>.</span><span>.</span><span>.</span></span>
+                  </span>
+                </div>
+                <strong id="loading-progress-text">0%</strong>
+              </div>
+              <div class="progress-track">
+                <div id="loading-progress-bar" class="progress-bar"></div>
+              </div>
+              <div id="loading-phase-text" class="loading-meta">Queued refresh job.</div>
+            </div>
+            <div id="status" class="status"></div>
+          </div>
+          <div id="recommendations" class="recommendations" style="margin-top: 12px;"></div>
+        </div>
+      </section>
+    </div>
+
+    <button id="assistant-toggle" class="primary assistant-toggle" type="button">
+      Project assistant
+    </button>
+    <div id="assistant-scrim" class="drawer-scrim"></div>
+    <aside id="assistant-drawer" class="assistant-drawer" aria-hidden="true">
+      <div class="assistant-head">
+        <div>
+          <h2 style="margin: 0 0 6px;">Project Assistant</h2>
+          <div class="subtle">Chat over your current project and the papers already found.</div>
+        </div>
+        <button id="assistant-close" class="ghost" type="button">Close</button>
+      </div>
+      <div id="assistant-project-meta" class="assistant-subhead">Select a project to start chatting.</div>
+        <div id="assistant-messages" class="assistant-messages">
+          <div class="chat-bubble assistant">Ask about the current project's retrieved papers, what to read next, gaps in the current search, or how the recommendations connect to your goal. Slash commands are optional and only needed for direct actions like `/refresh` or `/add-topic side "..."`.</div>
+        </div>
+      <div class="assistant-compose">
+        <div class="assistant-input-wrap">
+          <div id="slash-menu" class="slash-menu"></div>
+          <textarea id="assistant-input" placeholder="Ask about this project's papers, gaps, reading order, or strategy."></textarea>
+        </div>
+        <div class="row" style="justify-content: space-between; align-items: center;">
+          <span id="assistant-status" class="subtle assistant-status">Ready.</span>
+          <button id="assistant-send" class="primary" type="button">Send</button>
+        </div>
+      </div>
+    </aside>
+
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [["$", "$"]],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+      };
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script>
+      const state = {
+        projects: [],
+        selectedProjectId: null,
+        activeRefreshTaskId: null,
+        assistantMessages: [],
+        slashMenuVisible: false,
+        slashMenuItems: [],
+        slashMenuIndex: 0,
+      };
+
+      const els = {
+        projectSelect: document.getElementById("project-select"),
+        projectSummary: document.getElementById("project-summary"),
+        projectGeneratedTags: document.getElementById("project-generated-tags"),
+        projectTopics: document.getElementById("project-topics"),
+        recommendations: document.getElementById("recommendations"),
+        status: document.getElementById("status"),
+        recommendationLoading: document.getElementById("recommendation-loading"),
+        loadingProgressText: document.getElementById("loading-progress-text"),
+        loadingProgressBar: document.getElementById("loading-progress-bar"),
+        loadingPhaseText: document.getElementById("loading-phase-text"),
+        diagFetchedCount: document.getElementById("diag-fetched-count"),
+        diagUniqueCount: document.getElementById("diag-unique-count"),
+        diagAnalyzedCount: document.getElementById("diag-analyzed-count"),
+        diagSourcePolicy: document.getElementById("diag-source-policy"),
+        diagArxivCount: document.getElementById("diag-arxiv-count"),
+        diagOpenAlexCount: document.getElementById("diag-openalex-count"),
+        createProjectBody: document.getElementById("create-project-body"),
+        toggleCreateProject: document.getElementById("toggle-create-project"),
+        addTopicBody: document.getElementById("add-topic-body"),
+        toggleAddTopic: document.getElementById("toggle-add-topic"),
+        stickyProjectControl: document.querySelector(".sticky-panel"),
+        createProjectCard: document.querySelector(".left-stack .card.panel:not(.sticky-panel)"),
+        assistantToggle: document.getElementById("assistant-toggle"),
+        assistantDrawer: document.getElementById("assistant-drawer"),
+        assistantScrim: document.getElementById("assistant-scrim"),
+        assistantClose: document.getElementById("assistant-close"),
+        assistantProjectMeta: document.getElementById("assistant-project-meta"),
+        assistantMessages: document.getElementById("assistant-messages"),
+        assistantInput: document.getElementById("assistant-input"),
+        assistantSend: document.getElementById("assistant-send"),
+        assistantStatus: document.getElementById("assistant-status"),
+        slashMenu: document.getElementById("slash-menu"),
+      };
+
+      const slashCommands = [
+        { command: "/profile", insert: "/profile", description: "Show current project profile and topics" },
+        { command: "/refresh", insert: "/refresh 5", description: "Refresh recommendations with an optional limit" },
+        { command: "/list", insert: "/list", description: "List current stored recommendations" },
+        { command: "/add-topic", insert: '/add-topic side "topic name"', description: "Add a main / side / negative topic" },
+        { command: "/help", insert: "/help", description: "Show available slash commands" },
+      ];
+
+      function resetDiagnostics() {
+        els.diagFetchedCount.textContent = "0";
+        els.diagUniqueCount.textContent = "0";
+        els.diagAnalyzedCount.textContent = "0";
+        els.diagSourcePolicy.textContent = "balanced";
+        els.diagArxivCount.textContent = "0";
+        els.diagOpenAlexCount.textContent = "0";
+      }
+
+      function renderDiagnostics(result) {
+        if (!result) {
+          resetDiagnostics();
+          return;
+        }
+        els.diagFetchedCount.textContent = String(result.fetched_candidates || 0);
+        els.diagUniqueCount.textContent = String(result.unique_candidates || 0);
+        els.diagAnalyzedCount.textContent = String(result.analyzed_candidates || 0);
+        els.diagSourcePolicy.textContent = result.source_policy || "balanced";
+        els.diagArxivCount.textContent = String((result.source_breakdown || {}).arxiv || 0);
+        els.diagOpenAlexCount.textContent = String((result.source_breakdown || {}).openalex || 0);
+      }
+
+      async function request(path, options = {}) {
+        const response = await fetch(path, {
+          headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+          ...options,
+        });
+        if (!response.ok) {
+          const text = await response.text();
+          throw new Error(text || `Request failed: ${response.status}`);
+        }
+        if (response.status === 204) {
+          return null;
+        }
+        return response.json();
+      }
+
+      function setStatus(message, isError = false) {
+        els.status.textContent = message;
+        els.status.classList.toggle("error", isError);
+      }
+
+      function setRecommendationsLoading(active) {
+        els.recommendationLoading.classList.toggle("active", active);
+        if (!active) {
+          els.loadingProgressText.textContent = "0%";
+          els.loadingProgressBar.style.width = "0%";
+          els.loadingPhaseText.textContent = "Queued refresh job.";
+        }
+      }
+
+      function updateLoadingProgress(progress, message) {
+        const normalized = Math.max(0, Math.min(100, Number(progress || 0)));
+        els.loadingProgressText.textContent = `${normalized}%`;
+        els.loadingProgressBar.style.width = `${normalized}%`;
+        els.loadingPhaseText.textContent = message || "Refreshing recommendations...";
+      }
+
+      async function pollRefreshTask(taskId) {
+        while (true) {
+          const status = await request(`/projects/${state.selectedProjectId}/refresh/status/${taskId}`);
+          updateLoadingProgress(status.progress, status.message);
+          if (status.status === "completed") {
+            return status.result;
+          }
+          if (status.status === "failed") {
+            throw new Error(status.error || status.message || "Refresh failed.");
+          }
+          await new Promise((resolve) => setTimeout(resolve, 400));
+        }
+      }
+
+      function renderProjectOptions() {
+        els.projectSelect.innerHTML = "";
+        if (!state.projects.length) {
+          const option = document.createElement("option");
+          option.textContent = "No projects yet";
+          option.value = "";
+          els.projectSelect.appendChild(option);
+          return;
+        }
+        for (const project of state.projects) {
+          const option = document.createElement("option");
+          option.value = String(project.id);
+          option.textContent = `${project.id} · ${project.name}`;
+          if (project.id === state.selectedProjectId) {
+            option.selected = true;
+          }
+          els.projectSelect.appendChild(option);
+        }
+      }
+
+      function renderProject(project) {
+        if (!project) {
+          els.projectSummary.textContent = "No project selected yet.";
+          els.projectGeneratedTags.innerHTML = "";
+          els.projectTopics.innerHTML = "";
+          els.assistantProjectMeta.textContent = "Select a project to start chatting.";
+          return;
+        }
+        els.projectSummary.innerHTML = `
+          <strong>${project.name}</strong><br>
+          Goal: ${project.main_goal}<br>
+          Notes: ${project.notes || "(none)"}
+        `;
+        els.projectGeneratedTags.innerHTML = "";
+        for (const tag of project.generated_tags || []) {
+          const pill = document.createElement("span");
+          pill.className = "pill side";
+          pill.textContent = `ai: ${tag}`;
+          els.projectGeneratedTags.appendChild(pill);
+        }
+        els.projectTopics.innerHTML = "";
+        for (const topic of project.topics || []) {
+          const pill = document.createElement("span");
+          pill.className = `pill ${topic.kind}`;
+          pill.textContent = `${topic.kind}: ${topic.topic}`;
+          els.projectTopics.appendChild(pill);
+        }
+        els.assistantProjectMeta.textContent = `${project.name}`;
+      }
+
+      function renderRichText(markdown) {
+        const source = String(markdown || "");
+        if (window.marked) {
+          window.marked.setOptions({
+            breaks: true,
+            gfm: true,
+          });
+          const rawHtml = window.marked.parse(source);
+          if (window.DOMPurify) {
+            return window.DOMPurify.sanitize(rawHtml);
+          }
+          return rawHtml;
+        }
+        return source
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\n/g, "<br>");
+      }
+
+      function renderAssistantMessages() {
+        els.assistantMessages.innerHTML = "";
+        if (!state.assistantMessages.length) {
+          const empty = document.createElement("div");
+          empty.className = "chat-bubble assistant";
+          empty.innerHTML = renderRichText("Ask about the current project's retrieved papers, what to read next, gaps in the search, or how the recommendations connect to your goal. Slash commands are optional and only needed for direct actions like `/refresh` or `/add-topic side \"...\"`.");
+          els.assistantMessages.appendChild(empty);
+        } else {
+          for (const item of state.assistantMessages) {
+            const bubble = document.createElement("div");
+            bubble.className = `chat-bubble ${item.role}`;
+            bubble.innerHTML = renderRichText(item.content);
+            els.assistantMessages.appendChild(bubble);
+          }
+        }
+        els.assistantMessages.scrollTop = els.assistantMessages.scrollHeight;
+        if (window.MathJax && window.MathJax.typesetPromise) {
+          window.MathJax.typesetPromise([els.assistantMessages]).catch(() => {});
+        }
+      }
+
+      function setAssistantBusy(active, message = "Ready.") {
+        if (active) {
+          els.assistantStatus.innerHTML = '<span class="spinner"></span><span>' + message + "</span>";
+          els.assistantSend.disabled = true;
+          els.assistantSend.classList.add("send-loading");
+          els.assistantSend.textContent = "Thinking...";
+        } else {
+          els.assistantStatus.textContent = message;
+          els.assistantSend.disabled = false;
+          els.assistantSend.classList.remove("send-loading");
+          els.assistantSend.textContent = "Send";
+        }
+      }
+
+      function closeSlashMenu() {
+        state.slashMenuVisible = false;
+        state.slashMenuItems = [];
+        state.slashMenuIndex = 0;
+        els.slashMenu.classList.remove("open");
+        els.slashMenu.innerHTML = "";
+      }
+
+      function applySlashCommand(command) {
+        els.assistantInput.value = command.insert;
+        closeSlashMenu();
+        els.assistantInput.focus();
+      }
+
+      function renderSlashMenu() {
+        const value = els.assistantInput.value.trimStart();
+        if (!value.startsWith("/")) {
+          closeSlashMenu();
+          return;
+        }
+        const query = value.toLowerCase();
+        const items = slashCommands.filter((item) => item.command.startsWith(query));
+        if (!items.length) {
+          closeSlashMenu();
+          return;
+        }
+        state.slashMenuVisible = true;
+        state.slashMenuItems = items;
+        state.slashMenuIndex = Math.min(state.slashMenuIndex, items.length - 1);
+        els.slashMenu.classList.add("open");
+        els.slashMenu.innerHTML = items
+          .map((item, index) => `
+            <button type="button" class="slash-item ${index === state.slashMenuIndex ? "active" : ""}" data-slash-index="${index}">
+              <span class="slash-title">${item.command}</span>
+              <span class="slash-desc">${item.description}</span>
+            </button>
+          `)
+          .join("");
+        for (const button of els.slashMenu.querySelectorAll("[data-slash-index]")) {
+          button.addEventListener("click", () => {
+            const item = state.slashMenuItems[Number(button.dataset.slashIndex)];
+            applySlashCommand(item);
+          });
+        }
+      }
+
+      function openAssistantDrawer() {
+        document.body.classList.add("drawer-open");
+        els.assistantDrawer.classList.add("open");
+        els.assistantScrim.classList.add("open");
+        els.assistantDrawer.setAttribute("aria-hidden", "false");
+      }
+
+      function closeAssistantDrawer() {
+        document.body.classList.remove("drawer-open");
+        els.assistantDrawer.classList.remove("open");
+        els.assistantScrim.classList.remove("open");
+        els.assistantDrawer.setAttribute("aria-hidden", "true");
+      }
+
+      function feedbackButtons(rec) {
+        const statuses = [
+          ["saved", "Save", "secondary"],
+          ["already_read", "Already read", "secondary"],
+          ["rejected", "Reject", "warning"],
+        ];
+        return statuses.map(([status, label, klass]) => `
+          <button class="${klass}" data-rec-id="${rec.id}" data-status="${status}">${label}</button>
+        `).join("");
+      }
+
+      function getAlphaXivUrl(paper) {
+        if (paper.source !== "arxiv" || !paper.source_id) {
+          return "";
+        }
+        return `https://www.alphaxiv.org/abs/${paper.source_id}`;
+      }
+
+      function renderRecommendations(items) {
+        if (!items.length) {
+          els.recommendations.innerHTML = `<div class="empty">No recommendations yet. Refresh the selected project to fetch new papers.</div>`;
+          return;
+        }
+        els.recommendations.innerHTML = items.map((rec) => `
+          <article class="recommendation">
+            <div class="meta">score ${Number(rec.score).toFixed(1)} · ${rec.status}</div>
+            <h3>${rec.paper.title}</h3>
+            <div class="meta">${rec.paper.publication_date || rec.paper.year || "unknown date"} · ${rec.paper.source}</div>
+            <div class="meta" style="margin-top: 4px;">${rec.paper.authors || "Authors unavailable"}</div>
+            <div class="meta" style="margin-top: 4px;">
+              ${[
+                rec.paper.venue_name || "",
+                rec.paper.ccf_rank ? `CCF ${rec.paper.ccf_rank}` : "",
+                rec.paper.ccf_category || "",
+                rec.paper.presentation_type || "",
+              ].filter(Boolean).join(" · ") || "Venue metadata pending"}
+            </div>
+            <p class="reason">${rec.reason}</p>
+            <div class="row">
+              <a href="${rec.paper.url}" target="_blank" rel="noreferrer">Open paper</a>
+              ${getAlphaXivUrl(rec.paper) ? `<a href="${getAlphaXivUrl(rec.paper)}" target="_blank" rel="noreferrer">Open in AlphaXiv</a>` : ""}
+            </div>
+            <div class="row" style="margin-top: 12px;">
+              ${feedbackButtons(rec)}
+            </div>
+          </article>
+        `).join("");
+        for (const button of els.recommendations.querySelectorAll("button[data-rec-id]")) {
+          button.addEventListener("click", async () => {
+            try {
+              await request(`/recommendations/${button.dataset.recId}/feedback`, {
+                method: "POST",
+                body: JSON.stringify({ status: button.dataset.status }),
+              });
+              await loadRecommendations();
+              setStatus(`Updated recommendation ${button.dataset.recId} to ${button.dataset.status}.`);
+            } catch (error) {
+              setStatus(error.message, true);
+            }
+          });
+        }
+      }
+
+      async function loadProjects(selectedId = null) {
+        state.projects = await request("/projects");
+        if (selectedId) {
+          state.selectedProjectId = selectedId;
+        } else if (!state.selectedProjectId && state.projects.length) {
+          state.selectedProjectId = state.projects[0].id;
+        }
+        renderProjectOptions();
+        if (state.selectedProjectId) {
+          await loadProject(state.selectedProjectId);
+        } else {
+          renderProject(null);
+          renderRecommendations([]);
+          resetDiagnostics();
+        }
+      }
+
+      async function loadProject(projectId) {
+        const projectChanged = state.selectedProjectId !== Number(projectId);
+        state.selectedProjectId = Number(projectId);
+        renderProjectOptions();
+        const project = await request(`/projects/${state.selectedProjectId}`);
+        renderProject(project);
+        if (projectChanged) {
+          state.assistantMessages = [];
+          renderAssistantMessages();
+          setAssistantBusy(false, "Ready.");
+        }
+        await loadRecommendations();
+      }
+
+      async function loadRecommendations() {
+        if (!state.selectedProjectId) {
+          renderRecommendations([]);
+          return;
+        }
+        const items = await request(`/recommendations/project/${state.selectedProjectId}`);
+        renderRecommendations(items);
+      }
+
+      document.getElementById("create-project").addEventListener("click", async () => {
+        try {
+          const payload = {
+            name: document.getElementById("project-name").value.trim(),
+            main_goal: document.getElementById("project-goal").value.trim(),
+            notes: document.getElementById("project-notes").value.trim(),
+          };
+          if (!payload.name || !payload.main_goal) {
+            throw new Error("Project name and main goal are required.");
+          }
+          const project = await request("/projects", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          await loadProjects(project.id);
+          els.createProjectBody.hidden = true;
+          els.toggleCreateProject.setAttribute("aria-expanded", "false");
+          els.toggleCreateProject.textContent = "New project";
+          setStatus(`Created project ${project.name}.`);
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      });
+
+      els.toggleCreateProject.addEventListener("click", () => {
+        const opening = els.createProjectBody.hidden;
+        els.createProjectBody.hidden = !opening;
+        els.toggleCreateProject.setAttribute("aria-expanded", opening ? "true" : "false");
+        els.toggleCreateProject.textContent = opening ? "Hide" : "New project";
+      });
+
+      els.toggleAddTopic.addEventListener("click", () => {
+        const opening = els.addTopicBody.hidden;
+        els.addTopicBody.hidden = !opening;
+        els.toggleAddTopic.setAttribute("aria-expanded", opening ? "true" : "false");
+        els.toggleAddTopic.textContent = opening ? "Hide" : "Add topic";
+      });
+
+      els.assistantToggle.addEventListener("click", openAssistantDrawer);
+      els.assistantClose.addEventListener("click", closeAssistantDrawer);
+      els.assistantScrim.addEventListener("click", closeAssistantDrawer);
+      els.assistantInput.addEventListener("input", renderSlashMenu);
+      els.assistantInput.addEventListener("keydown", (event) => {
+        if (!state.slashMenuVisible) {
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            els.assistantSend.click();
+          }
+          return;
+        }
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          state.slashMenuIndex = (state.slashMenuIndex + 1) % state.slashMenuItems.length;
+          renderSlashMenu();
+        } else if (event.key === "ArrowUp") {
+          event.preventDefault();
+          state.slashMenuIndex =
+            (state.slashMenuIndex - 1 + state.slashMenuItems.length) % state.slashMenuItems.length;
+          renderSlashMenu();
+        } else if (event.key === "Enter" || event.key === "Tab") {
+          event.preventDefault();
+          applySlashCommand(state.slashMenuItems[state.slashMenuIndex]);
+        } else if (event.key === "Escape") {
+          closeSlashMenu();
+        }
+      });
+      els.assistantInput.addEventListener("blur", () => {
+        window.setTimeout(() => closeSlashMenu(), 120);
+      });
+
+      // Previous UI logic for natural occlusion between Project Control and Create Project.
+      // Kept here commented for possible future re-enable.
+      //
+      // function syncCreateProjectOcclusion() {
+      //   if (!els.stickyProjectControl || !els.createProjectCard || window.innerWidth <= 980) {
+      //     els.createProjectCard.classList.remove("occluded-under-control");
+      //     els.createProjectCard.style.boxShadow = "";
+      //     return;
+      //   }
+      //   const controlBottom = els.stickyProjectControl.getBoundingClientRect().bottom;
+      //   const createRect = els.createProjectCard.getBoundingClientRect();
+      //   const overlap = Math.max(0, controlBottom - createRect.top);
+      //   const fadeRange = 56;
+      //   const shadowRatio = Math.max(0, Math.min(1, overlap / fadeRange));
+      //   const shadowAlpha = (0.12 * (1 - shadowRatio)).toFixed(3);
+      //   const shadowBlur = Math.round(38 - (16 * shadowRatio));
+      //   const shadowYOffset = Math.round(14 - (8 * shadowRatio));
+      //   els.createProjectCard.style.boxShadow =
+      //     shadowAlpha > 0
+      //       ? `0 ${shadowYOffset}px ${shadowBlur}px rgba(57, 45, 24, ${shadowAlpha})`
+      //       : "none";
+      //   const occluded = createRect.bottom <= controlBottom + 6;
+      //   els.createProjectCard.classList.toggle("occluded-under-control", occluded);
+      // }
+
+      els.projectSelect.addEventListener("change", async () => {
+        try {
+          if (!els.projectSelect.value) {
+            return;
+          }
+          await loadProject(els.projectSelect.value);
+          setStatus("Project loaded.");
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      });
+
+      document.getElementById("add-topic").addEventListener("click", async () => {
+        try {
+          if (!state.selectedProjectId) {
+            throw new Error("Create or select a project first.");
+          }
+          const payload = {
+            topic: document.getElementById("topic-value").value.trim(),
+            kind: document.getElementById("topic-kind").value,
+            weight: Number(document.getElementById("topic-weight").value || 1),
+          };
+          if (!payload.topic) {
+            throw new Error("Topic cannot be empty.");
+          }
+          await request(`/projects/${state.selectedProjectId}/topics`, {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          await loadProject(state.selectedProjectId);
+          document.getElementById("topic-value").value = "";
+          els.addTopicBody.hidden = true;
+          els.toggleAddTopic.setAttribute("aria-expanded", "false");
+          els.toggleAddTopic.textContent = "Add topic";
+          setStatus(`Added ${payload.kind} topic.`);
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      });
+
+      document.getElementById("refresh-recommendations").addEventListener("click", async () => {
+        try {
+          if (!state.selectedProjectId) {
+            throw new Error("Create or select a project first.");
+          }
+          if (state.activeRefreshTaskId) {
+            throw new Error("A refresh is already running.");
+          }
+          setRecommendationsLoading(true);
+          setStatus("");
+          const job = await request(`/projects/${state.selectedProjectId}/refresh/start`, {
+            method: "POST",
+            body: JSON.stringify({ limit_per_provider: 5 }),
+          });
+          state.activeRefreshTaskId = job.task_id;
+          updateLoadingProgress(job.progress, job.message);
+          const result = await pollRefreshTask(job.task_id);
+          renderDiagnostics(result);
+          await loadRecommendations();
+          const warnings = (result.warnings || []).length
+            ? ` Warnings: ${result.warnings.join(" | ")}`
+            : "";
+          setStatus(
+            `Recommendations refreshed. Created ${result.created_recommendations}. `
+            + `Policy ${result.source_policy}, arXiv ${((result.source_breakdown || {}).arxiv || 0)}, `
+            + `OpenAlex ${((result.source_breakdown || {}).openalex || 0)}, analyzed ${result.analyzed_candidates}.${warnings}`
+          );
+        } catch (error) {
+          setStatus(error.message, true);
+        } finally {
+          state.activeRefreshTaskId = null;
+          setRecommendationsLoading(false);
+        }
+      });
+
+      els.assistantSend.addEventListener("click", async () => {
+        try {
+          if (!state.selectedProjectId) {
+            throw new Error("Create or select a project first.");
+          }
+          const message = els.assistantInput.value.trim();
+          if (!message) {
+            throw new Error("Agent message cannot be empty.");
+          }
+          state.assistantMessages.push({ role: "user", content: message });
+          renderAssistantMessages();
+          els.assistantInput.value = "";
+          setAssistantBusy(true, "Thinking...");
+          const response = await request("/agent/chat", {
+            method: "POST",
+            body: JSON.stringify({
+              project_id: state.selectedProjectId,
+              message,
+              history: state.assistantMessages.slice(0, -1).map((item) => ({
+                role: item.role,
+                content: item.content,
+              })),
+            }),
+          });
+          state.assistantMessages.push({ role: "assistant", content: response.message });
+          renderAssistantMessages();
+          setAssistantBusy(false, `Actions: ${(response.actions || []).join(", ") || "chat"}`);
+          await loadProject(state.selectedProjectId);
+        } catch (error) {
+          state.assistantMessages.push({ role: "assistant", content: error.message });
+          renderAssistantMessages();
+          setAssistantBusy(false, "Request failed.");
+        }
+      });
+
+      resetDiagnostics();
+      renderAssistantMessages();
+      setAssistantBusy(false, "Ready.");
+      loadProjects().catch((error) => setStatus(error.message, true));
+    </script>
+  </body>
+</html>
