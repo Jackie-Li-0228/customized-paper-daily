@@ -41,6 +41,7 @@ def _run_sqlite_migrations() -> None:
     if not settings.database_url.startswith("sqlite"):
         return
     columns = {
+        "starred": "ALTER TABLE recommendations ADD COLUMN starred BOOLEAN DEFAULT 0",
         "publication_date": "ALTER TABLE papers ADD COLUMN publication_date VARCHAR(32)",
         "venue_name": "ALTER TABLE papers ADD COLUMN venue_name VARCHAR(255)",
         "venue_type": "ALTER TABLE papers ADD COLUMN venue_type VARCHAR(64)",
@@ -59,8 +60,13 @@ def _run_sqlite_migrations() -> None:
     existing = {column["name"] for column in inspector.get_columns("papers")}
     with engine.begin() as connection:
         for column_name, statement in columns.items():
-            if column_name not in existing:
+            target_table = "recommendations" if column_name == "starred" else "papers"
+            table_columns = {column["name"] for column in inspector.get_columns(target_table)}
+            if column_name not in table_columns:
                 connection.execute(text(statement))
+        connection.execute(
+            text("UPDATE recommendations SET starred = 1, status = 'new' WHERE status = 'saved'")
+        )
 
 
 def get_db():

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.db.base import get_db
@@ -39,6 +39,16 @@ def update_recommendation_feedback_endpoint(
     db: Session = Depends(get_db),
 ):
     try:
-        return update_recommendation_status(db, recommendation_id, payload.status)
+        if payload.status is None and payload.starred is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="At least one of status or starred must be provided",
+            )
+        return update_recommendation_status(
+            db,
+            recommendation_id,
+            status=payload.status,
+            starred=payload.starred,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

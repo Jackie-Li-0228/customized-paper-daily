@@ -98,6 +98,7 @@ class Recommendation(Base):
     reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
     score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="new", nullable=False)
+    starred: Mapped[bool] = mapped_column(default=False, nullable=False)
     recommended_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 
     project: Mapped["Project"] = relationship("Project", back_populates="recommendations")

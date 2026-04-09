@@ -108,7 +108,7 @@ def test_paper_library_endpoint_returns_only_handled_items():
     db.commit()
     db.refresh(paper_saved)
     db.refresh(paper_new)
-    db.add(Recommendation(project_id=project_id, paper_id=paper_saved.id, reason="saved", score=1.0, status="saved"))
+    db.add(Recommendation(project_id=project_id, paper_id=paper_saved.id, reason="saved", score=1.0, status="new", starred=True))
     db.add(Recommendation(project_id=project_id, paper_id=paper_new.id, reason="new", score=1.0, status="new"))
     db.commit()
     db.close()
@@ -117,7 +117,7 @@ def test_paper_library_endpoint_returns_only_handled_items():
     assert response.status_code == 200
     payload = response.json()
     assert len(payload) == 1
-    assert payload[0]["status"] == "saved"
+    assert payload[0]["starred"] is True
 
 
 def test_recommendations_endpoint_accepts_sort_parameter():

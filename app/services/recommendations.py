@@ -390,6 +390,7 @@ def list_recommendations(db: Session, project_id: int, sort_by: str = "score") -
         .join(Paper, Paper.id == Recommendation.paper_id)
         .options(selectinload(Recommendation.paper))
         .where(Recommendation.project_id == project_id)
+        .where(Recommendation.status == "new")
         .order_by(*_recommendation_sort_clause(sort_by))
     )
     return list(db.scalars(stmt).all())
@@ -410,8 +411,15 @@ def list_paper_library(
     )
 
     if status == "all":
-        stmt = stmt.where(Recommendation.status.in_(["saved", "already_read", "rejected"]))
-    elif status in {"saved", "already_read", "rejected"}:
+        stmt = stmt.where(
+            or_(
+                Recommendation.starred.is_(True),
+                Recommendation.status.in_(["already_read", "rejected"]),
+            )
+        )
+    elif status == "starred":
+        stmt = stmt.where(Recommendation.starred.is_(True))
+    elif status in {"already_read", "rejected"}:
         stmt = stmt.where(Recommendation.status == status)
 
     normalized_query = query.strip()
@@ -430,7 +438,10 @@ def list_paper_library(
 
 
 def update_recommendation_status(
-    db: Session, recommendation_id: int, status: RecommendationStatus
+    db: Session,
+    recommendation_id: int,
+    status: Optional[RecommendationStatus] = None,
+    starred: Optional[bool] = None,
 ) -> Recommendation:
     recommendation = db.scalar(
         select(Recommendation)
@@ -439,7 +450,10 @@ def update_recommendation_status(
     )
     if not recommendation:
         raise ValueError(f"Recommendation {recommendation_id} not found")
-    recommendation.status = status
+    if status is not None:
+        recommendation.status = status
+    if starred is not None:
+        recommendation.starred = starred
     db.commit()
     db.refresh(recommendation)
     return recommendation

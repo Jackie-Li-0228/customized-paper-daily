@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 
 TopicKind = Literal["main", "side", "negative"]
-RecommendationStatus = Literal["new", "shown", "saved", "rejected", "already_read"]
+RecommendationStatus = Literal["new", "shown", "rejected", "already_read"]
 ChatRole = Literal["user", "assistant"]
 
 
@@ -99,6 +99,7 @@ class RecommendationRead(BaseModel):
     reason: str
     score: float
     status: RecommendationStatus
+    starred: bool = False
     recommended_at: datetime
     paper: PaperRead
 
@@ -106,7 +107,8 @@ class RecommendationRead(BaseModel):
 
 
 class RecommendationFeedback(BaseModel):
-    status: RecommendationStatus
+    status: Optional[RecommendationStatus] = None
+    starred: Optional[bool] = None
 
 
 class ProjectQueryProfile(BaseModel):

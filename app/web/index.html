@@ -446,6 +446,12 @@
         border: 1px solid var(--line);
       }
 
+      .toggle-star.active {
+        background: #ece6d8;
+        color: var(--muted);
+        border: 1px solid var(--line);
+      }
+
       .row {
         display: flex;
         gap: 10px;
@@ -636,6 +642,11 @@
       .meta {
         color: var(--muted);
         font-size: 0.92rem;
+      }
+
+      .status-star {
+        color: #ba8b21;
+        font-weight: 600;
       }
 
       .reason {
@@ -904,11 +915,11 @@
                 <button id="tab-recommendations" class="tab-button active" type="button">Recommendations</button>
                 <button id="tab-library" class="tab-button" type="button">Paper Library</button>
               </div>
-              <button id="backfill-citations" class="secondary" type="button">Backfill citations</button>
+              <button id="backfill-citations" class="secondary" type="button" hidden>Backfill citations</button>
             </div>
             <a href="/docs" target="_blank" rel="noreferrer">API docs</a>
           </div>
-          <div id="citation-backfill-loading" class="loading-banner" style="margin-top: 12px;">
+          <div id="citation-backfill-loading" class="loading-banner" style="margin-top: 12px;" hidden>
             <div class="loading-header">
               <div class="loading-label">
                 <span class="spinner"></span>
@@ -954,7 +965,7 @@
             <div class="library-controls">
               <select id="library-status-filter">
                 <option value="all">All handled papers</option>
-                <option value="saved">Saved</option>
+                <option value="starred">Starred</option>
                 <option value="already_read">Already read</option>
                 <option value="rejected">Rejected</option>
               </select>
@@ -1400,13 +1411,28 @@
 
       function paperActionButtons(rec) {
         const statuses = [
-          ["saved", "Save", "secondary"],
+          [null, rec.starred ? "Starred" : "Star", rec.starred ? "ghost toggle-star active" : "secondary", rec.starred ? "false" : "true"],
           ["already_read", "Already read", "secondary"],
           ["rejected", "Reject", "warning"],
         ];
-        return statuses.map(([status, label, klass]) => `
-          <button class="${klass}" data-rec-id="${rec.id}" data-status="${status}">${label}</button>
+        return statuses.map(([status, label, klass, starred]) => `
+          <button class="${klass}" data-rec-id="${rec.id}" ${status !== null ? `data-status="${status}"` : ""} ${starred !== undefined ? `data-starred="${starred}"` : ""}>${label}</button>
         `).join("");
+      }
+
+      function formatRecommendationStatus(rec) {
+        const badges = [];
+        if (rec.starred) {
+          badges.push('<span class="status-star">starred ★</span>');
+        }
+        if (rec.status === "already_read") {
+          badges.push("already read");
+        } else if (rec.status === "rejected") {
+          badges.push("rejected");
+        } else if (!rec.starred) {
+          badges.push(rec.status);
+        }
+        return badges.join(" · ");
       }
 
       function attachRecommendationButtons(container, afterUpdate) {
@@ -1415,10 +1441,16 @@
             try {
               await request(`/recommendations/${button.dataset.recId}/feedback`, {
                 method: "POST",
-                body: JSON.stringify({ status: button.dataset.status }),
+                body: JSON.stringify({
+                  status: button.dataset.status || null,
+                  starred: button.dataset.starred === undefined ? null : button.dataset.starred === "true",
+                }),
               });
               await afterUpdate();
-              setStatus(`Updated recommendation ${button.dataset.recId} to ${button.dataset.status}.`);
+              const actionLabel = button.dataset.starred !== undefined
+                ? (button.dataset.starred === "true" ? "starred" : "unstarred")
+                : button.dataset.status;
+              setStatus(`Updated recommendation ${button.dataset.recId} to ${actionLabel}.`);
             } catch (error) {
               setStatus(error.message, true);
             }
@@ -1433,7 +1465,7 @@
         }
         els.recommendations.innerHTML = items.map((rec) => `
           <article class="recommendation">
-            <div class="meta">score ${Number(rec.score).toFixed(1)} · ${rec.status}</div>
+            <div class="meta">score ${Number(rec.score).toFixed(1)} · ${formatRecommendationStatus(rec)}</div>
             <h3>${rec.paper.title}</h3>
             <div class="meta">${formatPaperDate(rec.paper)} · ${rec.paper.source}</div>
             <div class="meta" style="margin-top: 4px;">${rec.paper.authors || "Authors unavailable"}</div>
@@ -1444,11 +1476,6 @@
                 rec.paper.ccf_category || "",
                 rec.paper.presentation_type || "",
               ].filter(Boolean).join(" · ") || "Venue metadata pending"}
-            </div>
-            <div class="meta" style="margin-top: 4px;">
-              ${rec.paper.citation_sum_verified != null
-                ? `author citations ${rec.paper.citation_sum_verified} · verified authors ${rec.paper.verified_author_count || 0}/${rec.paper.total_author_count || "?"} · ${rec.paper.citation_match_quality || "unknown"}`
-                : "author citations unavailable"}
             </div>
             <p class="reason">${rec.reason}</p>
             <div class="row">
@@ -1477,7 +1504,7 @@
         els.libraryEmptyStatus.textContent = "";
         els.paperLibrary.innerHTML = items.map((rec) => `
           <article class="recommendation">
-            <div class="meta">status ${rec.status} · score ${Number(rec.score).toFixed(1)}</div>
+            <div class="meta">status ${formatRecommendationStatus(rec)} · score ${Number(rec.score).toFixed(1)}</div>
             <h3>${rec.paper.title}</h3>
             <div class="meta">${formatPaperDate(rec.paper)} · ${rec.paper.source}</div>
             <div class="meta" style="margin-top: 4px;">${rec.paper.authors || "Authors unavailable"}</div>
@@ -1488,11 +1515,6 @@
                 rec.paper.ccf_category || "",
                 rec.paper.presentation_type || "",
               ].filter(Boolean).join(" · ") || "Venue metadata pending"}
-            </div>
-            <div class="meta" style="margin-top: 4px;">
-              ${rec.paper.citation_sum_verified != null
-                ? `author citations ${rec.paper.citation_sum_verified} · verified authors ${rec.paper.verified_author_count || 0}/${rec.paper.total_author_count || "?"} · ${rec.paper.citation_match_quality || "unknown"}`
-                : "author citations unavailable"}
             </div>
             <p class="reason">${rec.reason}</p>
             <div class="row">

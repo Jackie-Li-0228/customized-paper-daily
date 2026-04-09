@@ -26,7 +26,7 @@ def test_scholar_backfill_marks_verified_author_when_paper_match_is_found():
     db.add(paper)
     db.commit()
     db.refresh(paper)
-    db.add(Recommendation(project_id=1, paper_id=paper.id, reason="r", score=1.0, status="saved"))
+    db.add(Recommendation(project_id=1, paper_id=paper.id, reason="r", score=1.0, status="new", starred=True))
     db.commit()
 
     fake_ss_paper = type(
@@ -71,7 +71,7 @@ def test_scholar_backfill_degrades_to_unknown_on_lookup_error():
     db.add(paper)
     db.commit()
     db.refresh(paper)
-    db.add(Recommendation(project_id=1, paper_id=paper.id, reason="r", score=1.0, status="saved"))
+    db.add(Recommendation(project_id=1, paper_id=paper.id, reason="r", score=1.0, status="new", starred=True))
     db.commit()
 
     import asyncio
@@ -103,7 +103,7 @@ def test_scholar_backfill_reports_progress():
     db.add(paper)
     db.commit()
     db.refresh(paper)
-    db.add(Recommendation(project_id=1, paper_id=paper.id, reason="r", score=1.0, status="saved"))
+    db.add(Recommendation(project_id=1, paper_id=paper.id, reason="r", score=1.0, status="new", starred=True))
     db.commit()
 
     fake_ss_paper = type(

@@ -5,6 +5,7 @@ from app.services.profile import build_project_query_profile
 from app.services.projects import add_topic, create_project, get_project_or_404
 from app.services.recommendations import (
     already_recommended,
+    list_recommendations,
     score_paper_for_project,
     update_recommendation_status,
     upsert_paper,
@@ -94,6 +95,7 @@ def test_upsert_and_recommendation_feedback_flow():
         reason="matched main topic",
         score=5.0,
         status="new",
+        starred=False,
     )
     db.add(recommendation)
     db.commit()
@@ -101,5 +103,59 @@ def test_upsert_and_recommendation_feedback_flow():
 
     assert already_recommended(db, project.id, paper.id)
 
-    updated = update_recommendation_status(db, recommendation.id, "saved")
-    assert updated.status == "saved"
+    updated = update_recommendation_status(db, recommendation.id, starred=True)
+    assert updated.starred is True
+
+
+def test_list_recommendations_excludes_read_and_rejected_items():
+    db = build_test_session()
+    project = create_project(
+        db,
+        ProjectCreate(name="TTS", main_goal="Improve test-time scaling for reasoning", notes=""),
+    )
+    paper_new = upsert_paper(
+        db,
+        PaperCandidate(
+            title="Recommendation New Paper",
+            abstract="",
+            authors=["Alice"],
+            year=2025,
+            source="arxiv",
+            source_id="2501.visibility.new",
+            doi=None,
+            url="https://arxiv.org/abs/2501.visibility.new",
+        ),
+    )
+    paper_saved = upsert_paper(
+        db,
+        PaperCandidate(
+            title="Recommendation Saved Paper",
+            abstract="",
+            authors=["Bob"],
+            year=2025,
+            source="arxiv",
+            source_id="2501.visibility.saved",
+            doi=None,
+            url="https://arxiv.org/abs/2501.visibility.saved",
+        ),
+    )
+    paper_hidden = upsert_paper(
+        db,
+        PaperCandidate(
+            title="Recommendation Hidden Paper",
+            abstract="",
+            authors=["Carol"],
+            year=2025,
+            source="arxiv",
+            source_id="2501.visibility.hidden",
+            doi=None,
+            url="https://arxiv.org/abs/2501.visibility.hidden",
+        ),
+    )
+    db.add(Recommendation(project_id=project.id, paper_id=paper_new.id, reason="r1", score=5.0, status="new"))
+    db.add(Recommendation(project_id=project.id, paper_id=paper_saved.id, reason="r2", score=5.0, status="new", starred=True))
+    db.add(Recommendation(project_id=project.id, paper_id=paper_hidden.id, reason="r3", score=5.0, status="rejected"))
+    db.commit()
+    visible = list_recommendations(db, project.id)
+    assert {item.status for item in visible} == {"new"}
+    assert any(item.starred for item in visible)
