@@ -1,6 +1,9 @@
 # Customized Paper Daily
 
-Project-aware paper discovery workspace for research iteration.
+🧭 Project-aware paper discovery workspace for research iteration.
+[中文说明](./README.zh-CN.md)
+
+## ✨ Overview
 
 This app helps you:
 
@@ -18,80 +21,14 @@ The stack is intentionally lightweight:
 - providers: arXiv, OpenAlex
 - assistant model layer: OpenAI-compatible API
 
-## What It Does
+## 🧩 Core Capabilities
 
-### Project-aware retrieval
+- project-aware paper retrieval and reranking
+- recommendation review and paper library workflow
+- metadata enrichment for dates, venues, and CCF information
+- project-aware assistant side panel with markdown / LaTeX support
 
-Each project stores:
-
-- a main goal
-- main topics
-- side topics
-- negative topics
-
-The system uses that profile to:
-
-- expand search queries
-- collect candidate papers
-- deduplicate repeated results
-- rerank candidates into project-specific recommendations
-
-### Recommendation workspace
-
-The main UI is split into two parallel views:
-
-- `Recommendations`: new papers to review
-- `Paper Library`: papers you have already handled
-
-Recommendation cards can include:
-
-- title
-- exact date when available
-- author list
-- source
-- venue / journal metadata
-- CCF metadata when matched
-- presentation type when recoverable
-- direct paper link
-- AlphaXiv link for arXiv papers
-
-### Paper handling workflow
-
-The app separates two concepts:
-
-- `starred`: whether a paper is worth keeping around
-- `status`: whether it is still new, already read, or rejected
-
-This allows combinations such as:
-
-- starred + new
-- starred + already read
-- starred + rejected
-
-### Assistant side panel
-
-The right-side assistant can:
-
-- discuss the current project
-- reason over the papers already found
-- answer questions about gaps, reading order, or next steps
-- accept slash commands for direct actions
-
-Normal natural language defaults to conversation mode.
-Slash commands are reserved for explicit actions.
-
-## Current Capabilities
-
-- project creation and topic management
-- automatic project loading from the selector
-- recommendation refresh with progress UI
-- paper library filtering and search
-- markdown + LaTeX rendering in assistant messages
-- slash command autocomplete in the assistant input
-- metadata backfill for dates / venue details
-- strict citation-backfill scaffolding
-
-## Quick Start
+## 🚀 Quick Start
 
 ### 1. Create and activate a virtual environment
 
@@ -134,7 +71,7 @@ Then open:
 - app: `http://127.0.0.1:8000/`
 - API docs: `http://127.0.0.1:8000/docs`
 
-## Main Workflow
+## 🔄 Main Workflow
 
 ### 1. Create a project
 
@@ -187,29 +124,7 @@ Optional slash commands:
 - `/add-topic side "synthetic data"`
 - `/help`
 
-## Data Notes
-
-### Dates
-
-- arXiv dates are preferred when available
-- OpenAlex dates may reflect publisher scheduling and can be in the future
-- future OpenAlex dates are shown as `scheduled: YYYY-MM-DD`
-
-### Venue metadata
-
-- repository sources are not treated as conference or journal venues
-- `arXiv (Cornell University)` / `ArXiv.org` are intentionally not shown as venue names
-
-### Citation sorting
-
-The UI currently exposes sorting by:
-
-- score
-- date
-
-Citation backfill infrastructure exists internally, but citation-based ranking is intentionally not exposed as a primary feature yet because the external provider layer still needs stabilization.
-
-## Project Structure
+## 🗂️ Project Structure
 
 ```text
 app/
@@ -221,32 +136,6 @@ app/
 tests/             regression and smoke coverage
 ```
 
-## Quality Bar
-
-Current automated verification:
-
-```bash
-pytest
-```
-
-The project has regression coverage for:
-
-- deduplication
-- query expansion
-- metadata parsing
-- recommendation visibility rules
-- assistant request behavior
-- web entry points
-
-## Current Boundaries
-
-This app is already useful for day-to-day paper triage, but a few things remain intentionally conservative:
-
-- citation enrichment is strict and fails closed
-- external provider quality still depends on live network conditions
-- metadata completeness varies by source
-- no heavy frontend framework or background worker stack yet
-
-## License / Usage
+## 📄 License / Usage
 
 No explicit license file is included yet. Add one before wider redistribution.
