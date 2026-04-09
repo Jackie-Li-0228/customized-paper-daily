@@ -36,6 +36,16 @@ class OpenAlexProvider:
             primary_location = item.get("primary_location") or {}
             url = primary_location.get("landing_page_url") or item.get("id") or ""
             source = primary_location.get("source") or {}
+            source_type = (source.get("type") or "").strip()
+            venue_name = (source.get("display_name") or "").strip() or None
+            publisher = (
+                source.get("host_organization_name")
+                or source.get("display_name")
+                or ""
+            ).strip() or None
+            if source_type == "repository":
+                venue_name = None
+                publisher = None
             if not title or not source_id:
                 continue
             papers.append(
@@ -49,14 +59,9 @@ class OpenAlexProvider:
                     source_id=source_id,
                     doi=item.get("doi"),
                     url=url,
-                    venue_name=(source.get("display_name") or "").strip() or None,
-                    venue_type=(source.get("type") or "").strip() or None,
-                    publisher=(
-                        source.get("host_organization_name")
-                        or source.get("display_name")
-                        or ""
-                    ).strip()
-                    or None,
+                    venue_name=venue_name,
+                    venue_type=source_type or None,
+                    publisher=publisher,
                     venue_metadata_source="openalex",
                 )
             )

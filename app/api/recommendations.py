@@ -13,8 +13,12 @@ router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 
 
 @router.get("/project/{project_id}", response_model=list[RecommendationRead])
-def list_recommendations_endpoint(project_id: int, db: Session = Depends(get_db)):
-    return list_recommendations(db, project_id)
+def list_recommendations_endpoint(
+    project_id: int,
+    sort_by: str = Query(default="score"),
+    db: Session = Depends(get_db),
+):
+    return list_recommendations(db, project_id, sort_by=sort_by)
 
 
 @router.get("/project/{project_id}/library", response_model=list[RecommendationRead])
@@ -22,9 +26,10 @@ def list_paper_library_endpoint(
     project_id: int,
     status: str = Query(default="all"),
     query: str = Query(default=""),
+    sort_by: str = Query(default="score"),
     db: Session = Depends(get_db),
 ):
-    return list_paper_library(db, project_id, status=status, query=query)
+    return list_paper_library(db, project_id, status=status, query=query, sort_by=sort_by)
 
 
 @router.post("/{recommendation_id}/feedback", response_model=RecommendationRead)

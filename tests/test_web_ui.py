@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from uuid import uuid4
 
 from app.main import app
 
@@ -10,6 +11,8 @@ def test_root_page_is_available():
     assert "Customized Paper Daily" in response.text
     assert "Project Assistant" in response.text
     assert "Paper Library" in response.text
+    assert "Sort by score" in response.text
+    assert "Backfill citations" in response.text
 
 
 def test_projects_list_endpoint_exists():
@@ -73,6 +76,7 @@ def test_paper_library_endpoint_returns_only_handled_items():
     from app.db.base import SessionLocal
     from app.db.models import Paper, Recommendation
     from app.services.dedupe import title_hash
+    unique = uuid4().hex[:8]
 
     db = SessionLocal()
     paper_saved = Paper(
@@ -82,7 +86,7 @@ def test_paper_library_endpoint_returns_only_handled_items():
         year=2025,
         publication_date="2025-01-01",
         source="arxiv",
-        source_id="2501.00001",
+        source_id=f"ui-library-saved-{unique}",
         doi=None,
         url="https://arxiv.org/abs/2501.00001",
         title_norm_hash=title_hash("Saved Paper"),
@@ -94,8 +98,8 @@ def test_paper_library_endpoint_returns_only_handled_items():
         year=2025,
         publication_date="2025-01-02",
         source="openalex",
-        source_id="W123",
-        doi="10.1000/example",
+        source_id=f"ui-library-{unique}",
+        doi=f"10.1000/ui-library-example-{unique}",
         url="https://openalex.org/W123",
         title_norm_hash=title_hash("New Paper"),
     )
@@ -114,3 +118,19 @@ def test_paper_library_endpoint_returns_only_handled_items():
     payload = response.json()
     assert len(payload) == 1
     assert payload[0]["status"] == "saved"
+
+
+def test_recommendations_endpoint_accepts_sort_parameter():
+    client = TestClient(app)
+    create_response = client.post(
+        "/projects",
+        json={
+            "name": "demo",
+            "main_goal": "Track robot view synthesis papers",
+            "notes": "",
+        },
+    )
+    project_id = create_response.json()["id"]
+    response = client.get(f"/recommendations/project/{project_id}?sort_by=date")
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)

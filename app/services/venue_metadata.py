@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+import logging
 import re
 from typing import Optional
 from urllib.parse import quote_plus
@@ -10,6 +11,9 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.db.models import Paper
+from app.services.providers.arxiv import fetch_arxiv_paper_by_id
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -108,9 +112,13 @@ def infer_presentation_type(text: str) -> str:
 def _parse_openalex_work(item: dict) -> VenueMetadata:
     primary_location = item.get("primary_location") or {}
     source = primary_location.get("source") or {}
-    venue_name = (source.get("display_name") or "").strip()
     venue_type = (source.get("type") or "").strip()
+    venue_name = (source.get("display_name") or "").strip()
+    if venue_type == "repository":
+        venue_name = ""
     publisher = (source.get("host_organization_name") or source.get("display_name") or "").strip()
+    if venue_type == "repository":
+        publisher = ""
     ccf_rank, ccf_category = infer_ccf_from_venue_name(venue_name)
     return VenueMetadata(
         venue_name=venue_name,
@@ -170,32 +178,74 @@ async def _fetch_openreview_presentation_type(paper: Paper) -> str:
     return ""
 
 
-async def enrich_paper_metadata(paper: Paper) -> VenueMetadata:
+async def enrich_paper_metadata(paper: Paper, include_openreview: bool = True) -> VenueMetadata:
     metadata = VenueMetadata()
+    if paper.source == "arxiv" and (not paper.publication_date or not paper.abstract):
+        try:
+            arxiv_paper = await fetch_arxiv_paper_by_id(paper.source_id)
+            if arxiv_paper:
+                metadata.publication_date = arxiv_paper.publication_date or ""
+        except Exception as exc:
+            logger.warning(
+                "Metadata enrich: arXiv lookup failed for paper %s (%s): %s",
+                paper.id,
+                paper.source_id,
+                exc,
+            )
+
     try:
-        metadata = await _fetch_openalex_metadata(paper)
-    except Exception:
-        metadata = VenueMetadata()
+        openalex_metadata = await _fetch_openalex_metadata(paper)
+        if openalex_metadata.venue_name:
+            metadata.venue_name = openalex_metadata.venue_name
+        if openalex_metadata.venue_type:
+            metadata.venue_type = openalex_metadata.venue_type
+        if openalex_metadata.publisher:
+            metadata.publisher = openalex_metadata.publisher
+        if openalex_metadata.publication_date and not metadata.publication_date:
+            metadata.publication_date = openalex_metadata.publication_date
+        if openalex_metadata.ccf_rank:
+            metadata.ccf_rank = openalex_metadata.ccf_rank
+        if openalex_metadata.ccf_category:
+            metadata.ccf_category = openalex_metadata.ccf_category
+        if openalex_metadata.venue_metadata_source:
+            metadata.venue_metadata_source = openalex_metadata.venue_metadata_source
+    except Exception as exc:
+        logger.warning(
+            "Metadata enrich: OpenAlex lookup failed for paper %s (%s): %s",
+            paper.id,
+            paper.title,
+            exc,
+        )
 
     if not metadata.ccf_rank and metadata.venue_name:
         metadata.ccf_rank, metadata.ccf_category = infer_ccf_from_venue_name(metadata.venue_name)
 
-    if not metadata.presentation_type:
+    if include_openreview and not metadata.presentation_type:
         try:
             metadata.presentation_type = await _fetch_openreview_presentation_type(paper)
             if metadata.presentation_type and not metadata.venue_metadata_source:
                 metadata.venue_metadata_source = "openreview"
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning(
+                "Metadata enrich: OpenReview lookup failed for paper %s (%s): %s",
+                paper.id,
+                paper.title,
+                exc,
+            )
 
     return metadata
 
 
-async def maybe_enrich_paper_metadata(db: Session, paper: Paper) -> Paper:
-    if paper.metadata_updated_at and paper.metadata_updated_at >= datetime.utcnow() - timedelta(days=30):
+async def maybe_enrich_paper_metadata(
+    db: Session,
+    paper: Paper,
+    force: bool = False,
+    include_openreview: bool = True,
+) -> Paper:
+    if (not force) and paper.metadata_updated_at and paper.metadata_updated_at >= datetime.utcnow() - timedelta(days=30):
         return paper
 
-    metadata = await enrich_paper_metadata(paper)
+    metadata = await enrich_paper_metadata(paper, include_openreview=include_openreview)
     if metadata.venue_name:
         paper.venue_name = metadata.venue_name
     if metadata.venue_type:

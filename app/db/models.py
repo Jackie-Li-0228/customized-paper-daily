@@ -66,6 +66,10 @@ class Paper(Base):
     ccf_rank: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
     ccf_category: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     venue_metadata_source: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    citation_sum_verified: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    verified_author_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    total_author_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    citation_match_quality: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     metadata_updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 
@@ -74,6 +78,9 @@ class Paper(Base):
     )
     analyses: Mapped[list["PaperAnalysis"]] = relationship(
         "PaperAnalysis", back_populates="paper", cascade="all, delete-orphan"
+    )
+    author_citation_matches: Mapped[list["PaperAuthorCitationMatch"]] = relationship(
+        "PaperAuthorCitationMatch", back_populates="paper", cascade="all, delete-orphan"
     )
 
     __table_args__ = (
@@ -124,6 +131,34 @@ class PaperAnalysis(Base):
             "paper_id",
             "profile_fingerprint",
             name="uq_project_paper_profile_analysis",
+        ),
+    )
+
+
+class PaperAuthorCitationMatch(Base):
+    __tablename__ = "paper_author_citation_matches"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    paper_id: Mapped[int] = mapped_column(ForeignKey("papers.id"), nullable=False, index=True)
+    author_position: Mapped[int] = mapped_column(Integer, nullable=False)
+    paper_author_name_raw: Mapped[str] = mapped_column(String(255), nullable=False)
+    matched_author_name_raw: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    matched_author_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    citation_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    h_index: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    match_status: Mapped[str] = mapped_column(String(32), nullable=False, default="unknown")
+    verification_reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    data_source: Mapped[str] = mapped_column(String(64), nullable=False, default="semantic_scholar")
+    last_checked_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+
+    paper: Mapped["Paper"] = relationship("Paper", back_populates="author_citation_matches")
+
+    __table_args__ = (
+        UniqueConstraint(
+            "paper_id",
+            "author_position",
+            "data_source",
+            name="uq_paper_author_position_source",
         ),
     )
 

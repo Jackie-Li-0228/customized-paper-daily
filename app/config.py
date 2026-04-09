@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     arxiv_retry_count: int = 3
     arxiv_backoff_base_seconds: float = 2.0
     arxiv_cache_ttl_seconds: int = 1800
+    semantic_scholar_api_key: str = ""
+    semantic_scholar_request_interval_seconds: float = 1.5
+    semantic_scholar_retry_count: int = 3
+    semantic_scholar_backoff_base_seconds: float = 2.0
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 

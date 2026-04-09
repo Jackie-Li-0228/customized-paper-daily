@@ -104,6 +104,18 @@ def _parse_arxiv_feed(feed_text: str) -> List[PaperCandidate]:
     return papers
 
 
+async def fetch_arxiv_paper_by_id(source_id: str) -> Optional[PaperCandidate]:
+    normalized = source_id.strip()
+    if not normalized:
+        return None
+    url = f"https://export.arxiv.org/api/query?id_list={quote_plus(normalized)}&max_results=1"
+    async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+        response = await client.get(url)
+        response.raise_for_status()
+    papers = _parse_arxiv_feed(response.text)
+    return papers[0] if papers else None
+
+
 def _build_arxiv_query(query: str) -> str:
     tokens = _content_tokens(query)
     if not tokens:

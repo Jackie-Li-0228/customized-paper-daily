@@ -361,7 +361,7 @@ async def refresh_recommendations_for_project(
 
 def _compose_reason(analysis: RankedPaper, heuristic_reason: str, heuristic_tag: str) -> str:
     label = analysis.label.replace("_", " ")
-    return f"[{heuristic_tag} · {label}] {analysis.reason}; heuristic context: {heuristic_reason}"
+    return f"[{heuristic_tag} · {label}] {analysis.reason} ({heuristic_reason})"
 
 
 def _compress_warnings(warnings: list[str]) -> list[str]:
@@ -376,15 +376,23 @@ def _compress_warnings(warnings: list[str]) -> list[str]:
     ]
 
 
-def list_recommendations(db: Session, project_id: int) -> list[Recommendation]:
-    return list(
-        db.scalars(
-            select(Recommendation)
-            .options(selectinload(Recommendation.paper))
-            .where(Recommendation.project_id == project_id)
-            .order_by(Recommendation.score.desc(), Recommendation.recommended_at.desc())
-        ).all()
+def _recommendation_sort_clause(sort_by: str):
+    if sort_by == "date":
+        return [Paper.publication_date.desc(), Paper.year.desc(), Recommendation.recommended_at.desc()]
+    if sort_by == "citations":
+        return [Paper.citation_sum_verified.desc().nullslast(), Recommendation.score.desc(), Recommendation.recommended_at.desc()]
+    return [Recommendation.score.desc(), Recommendation.recommended_at.desc()]
+
+
+def list_recommendations(db: Session, project_id: int, sort_by: str = "score") -> list[Recommendation]:
+    stmt = (
+        select(Recommendation)
+        .join(Paper, Paper.id == Recommendation.paper_id)
+        .options(selectinload(Recommendation.paper))
+        .where(Recommendation.project_id == project_id)
+        .order_by(*_recommendation_sort_clause(sort_by))
     )
+    return list(db.scalars(stmt).all())
 
 
 def list_paper_library(
@@ -392,6 +400,7 @@ def list_paper_library(
     project_id: int,
     status: str = "all",
     query: str = "",
+    sort_by: str = "score",
 ) -> list[Recommendation]:
     stmt = (
         select(Recommendation)
@@ -416,7 +425,7 @@ def list_paper_library(
             )
         )
 
-    stmt = stmt.order_by(Recommendation.recommended_at.desc())
+    stmt = stmt.order_by(*_recommendation_sort_clause(sort_by))
     return list(db.scalars(stmt).all())
 
 

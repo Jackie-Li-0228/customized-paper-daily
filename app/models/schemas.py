@@ -59,6 +59,10 @@ class PaperCandidate(BaseModel):
     ccf_rank: Optional[str] = None
     ccf_category: Optional[str] = None
     venue_metadata_source: Optional[str] = None
+    citation_sum_verified: Optional[int] = None
+    verified_author_count: Optional[int] = None
+    total_author_count: Optional[int] = None
+    citation_match_quality: Optional[str] = None
 
 
 class PaperRead(BaseModel):
@@ -80,6 +84,10 @@ class PaperRead(BaseModel):
     ccf_rank: Optional[str] = None
     ccf_category: Optional[str] = None
     venue_metadata_source: Optional[str] = None
+    citation_sum_verified: Optional[int] = None
+    verified_author_count: Optional[int] = None
+    total_author_count: Optional[int] = None
+    citation_match_quality: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
@@ -143,6 +151,43 @@ class RefreshJobStatusResponse(BaseModel):
     current: int
     total: int
     result: Optional[RefreshResponse] = None
+    error: str = ""
+
+
+class MetadataBackfillResponse(BaseModel):
+    project_id: int
+    checked_papers: int
+    updated_papers: int
+
+
+class ScholarBackfillResponse(BaseModel):
+    project_id: int
+    checked_papers: int
+    updated_papers: int
+    unknown_papers: int
+
+
+class ScholarBackfillJobStartResponse(BaseModel):
+    task_id: str
+    project_id: int
+    status: str
+    phase: str
+    message: str
+    progress: int
+
+
+class ScholarBackfillJobStatusResponse(BaseModel):
+    task_id: str
+    project_id: int
+    status: str
+    phase: str
+    message: str
+    progress: int
+    current: int
+    total: int
+    current_paper: str = ""
+    current_author: str = ""
+    result: Optional[ScholarBackfillResponse] = None
     error: str = ""
 
 

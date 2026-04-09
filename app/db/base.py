@@ -49,6 +49,10 @@ def _run_sqlite_migrations() -> None:
         "ccf_rank": "ALTER TABLE papers ADD COLUMN ccf_rank VARCHAR(8)",
         "ccf_category": "ALTER TABLE papers ADD COLUMN ccf_category VARCHAR(128)",
         "venue_metadata_source": "ALTER TABLE papers ADD COLUMN venue_metadata_source VARCHAR(64)",
+        "citation_sum_verified": "ALTER TABLE papers ADD COLUMN citation_sum_verified INTEGER",
+        "verified_author_count": "ALTER TABLE papers ADD COLUMN verified_author_count INTEGER",
+        "total_author_count": "ALTER TABLE papers ADD COLUMN total_author_count INTEGER",
+        "citation_match_quality": "ALTER TABLE papers ADD COLUMN citation_match_quality VARCHAR(32)",
         "metadata_updated_at": "ALTER TABLE papers ADD COLUMN metadata_updated_at DATETIME",
     }
     inspector = inspect(engine)

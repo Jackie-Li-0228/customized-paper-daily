@@ -5,18 +5,24 @@ from sqlalchemy.orm import Session, selectinload
 from app.db.base import get_db
 from app.db.models import Project
 from app.models.schemas import (
+    MetadataBackfillResponse,
     ProjectCreate,
     ProjectRead,
     RefreshJobStartResponse,
     RefreshJobStatusResponse,
     RefreshRequest,
     RefreshResponse,
+    ScholarBackfillResponse,
+    ScholarBackfillJobStartResponse,
+    ScholarBackfillJobStatusResponse,
     TopicCreate,
     TopicRead,
 )
 from app.services.projects import add_topic, create_project, get_project_or_404
 from app.services.project_tags import generate_project_tags
-from app.services.refresh_jobs import get_refresh_job, start_refresh_job
+from app.services.scholar_backfill import backfill_project_scholar_metrics
+from app.services.project_backfill import backfill_project_metadata
+from app.services.refresh_jobs import get_refresh_job, start_citation_backfill_job, start_refresh_job
 from app.services.recommendations import refresh_recommendations_for_project
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -139,6 +145,82 @@ async def get_refresh_project_status_endpoint(
         "progress": job["progress"],
         "current": job["current"],
         "total": job["total"],
+        "result": job["result"],
+        "error": job["error"],
+    }
+
+
+@router.post("/{project_id}/backfill-metadata", response_model=MetadataBackfillResponse)
+async def backfill_project_metadata_endpoint(project_id: int, db: Session = Depends(get_db)):
+    try:
+        get_project_or_404(db, project_id)
+        result = await backfill_project_metadata(db, project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {
+        "project_id": project_id,
+        "checked_papers": result.checked_papers,
+        "updated_papers": result.updated_papers,
+    }
+
+
+@router.post("/{project_id}/backfill-citations", response_model=ScholarBackfillResponse)
+async def backfill_project_citations_endpoint(project_id: int, db: Session = Depends(get_db)):
+    try:
+        get_project_or_404(db, project_id)
+        result = await backfill_project_scholar_metrics(db, project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {
+        "project_id": project_id,
+        "checked_papers": result.checked_papers,
+        "updated_papers": result.updated_papers,
+        "unknown_papers": result.unknown_papers,
+    }
+
+
+@router.post("/{project_id}/backfill-citations/start", response_model=ScholarBackfillJobStartResponse)
+async def start_backfill_project_citations_endpoint(project_id: int, db: Session = Depends(get_db)):
+    try:
+        get_project_or_404(db, project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    job = start_citation_backfill_job(project_id)
+    return {
+        "task_id": job["task_id"],
+        "project_id": project_id,
+        "status": job["status"],
+        "phase": job["phase"],
+        "message": job["message"],
+        "progress": job["progress"],
+    }
+
+
+@router.get("/{project_id}/backfill-citations/status/{task_id}", response_model=ScholarBackfillJobStatusResponse)
+async def get_backfill_project_citations_status_endpoint(
+    project_id: int, task_id: str, db: Session = Depends(get_db)
+):
+    try:
+        get_project_or_404(db, project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    job = get_refresh_job(task_id)
+    if not job or job["project_id"] != project_id:
+        raise HTTPException(status_code=404, detail=f"Citation backfill task {task_id} not found")
+
+    return {
+        "task_id": job["task_id"],
+        "project_id": project_id,
+        "status": job["status"],
+        "phase": job["phase"],
+        "message": job["message"],
+        "progress": job["progress"],
+        "current": job["current"],
+        "total": job["total"],
+        "current_paper": job.get("current_paper", ""),
+        "current_author": job.get("current_author", ""),
         "result": job["result"],
         "error": job["error"],
     }

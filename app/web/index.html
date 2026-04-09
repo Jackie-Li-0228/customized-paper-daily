@@ -904,10 +904,31 @@
                 <button id="tab-recommendations" class="tab-button active" type="button">Recommendations</button>
                 <button id="tab-library" class="tab-button" type="button">Paper Library</button>
               </div>
+              <button id="backfill-citations" class="secondary" type="button">Backfill citations</button>
             </div>
             <a href="/docs" target="_blank" rel="noreferrer">API docs</a>
           </div>
+          <div id="citation-backfill-loading" class="loading-banner" style="margin-top: 12px;">
+            <div class="loading-header">
+              <div class="loading-label">
+                <span class="spinner"></span>
+                <span>Backfilling author citations</span>
+              </div>
+              <strong id="citation-backfill-progress-text">0%</strong>
+            </div>
+            <div class="progress-track">
+              <div id="citation-backfill-progress-bar" class="progress-bar"></div>
+            </div>
+            <div id="citation-backfill-phase-text" class="loading-meta">Queued citation backfill job.</div>
+            <div id="citation-backfill-detail-text" class="loading-meta"></div>
+          </div>
           <div id="panel-recommendations" class="panel-view">
+            <div class="library-controls">
+              <select id="recommendations-sort">
+                <option value="score">Sort by score</option>
+                <option value="date">Sort by date</option>
+              </select>
+            </div>
             <div class="recommendation-status-wrap">
               <div id="recommendation-loading" class="loading-banner">
                 <div class="loading-header">
@@ -936,6 +957,10 @@
                 <option value="saved">Saved</option>
                 <option value="already_read">Already read</option>
                 <option value="rejected">Rejected</option>
+              </select>
+              <select id="library-sort">
+                <option value="score">Sort by score</option>
+                <option value="date">Sort by date</option>
               </select>
               <input id="library-search" placeholder="Search title, author, venue">
               <button id="library-refresh" class="secondary" type="button">Refresh library</button>
@@ -995,6 +1020,7 @@
         projects: [],
         selectedProjectId: null,
         activeRefreshTaskId: null,
+        activeCitationTaskId: null,
         assistantMessages: [],
         slashMenuVisible: false,
         slashMenuItems: [],
@@ -1013,15 +1039,23 @@
         loadingProgressText: document.getElementById("loading-progress-text"),
         loadingProgressBar: document.getElementById("loading-progress-bar"),
         loadingPhaseText: document.getElementById("loading-phase-text"),
+        recommendationsSort: document.getElementById("recommendations-sort"),
         tabRecommendations: document.getElementById("tab-recommendations"),
         tabLibrary: document.getElementById("tab-library"),
         panelRecommendations: document.getElementById("panel-recommendations"),
         panelLibrary: document.getElementById("panel-library"),
         paperLibrary: document.getElementById("paper-library"),
         libraryStatusFilter: document.getElementById("library-status-filter"),
+        librarySort: document.getElementById("library-sort"),
         librarySearch: document.getElementById("library-search"),
         libraryRefresh: document.getElementById("library-refresh"),
         libraryEmptyStatus: document.getElementById("library-empty-status"),
+        backfillCitations: document.getElementById("backfill-citations"),
+        citationBackfillLoading: document.getElementById("citation-backfill-loading"),
+        citationBackfillProgressText: document.getElementById("citation-backfill-progress-text"),
+        citationBackfillProgressBar: document.getElementById("citation-backfill-progress-bar"),
+        citationBackfillPhaseText: document.getElementById("citation-backfill-phase-text"),
+        citationBackfillDetailText: document.getElementById("citation-backfill-detail-text"),
         diagFetchedCount: document.getElementById("diag-fetched-count"),
         diagUniqueCount: document.getElementById("diag-unique-count"),
         diagAnalyzedCount: document.getElementById("diag-analyzed-count"),
@@ -1105,15 +1139,6 @@
         els.panelLibrary.hidden = recommendationActive;
       }
 
-      function setActivePaperTab(tab) {
-        state.activePaperTab = tab;
-        const recommendationActive = tab === "recommendations";
-        els.tabRecommendations.classList.toggle("active", recommendationActive);
-        els.tabLibrary.classList.toggle("active", !recommendationActive);
-        els.panelRecommendations.hidden = !recommendationActive;
-        els.panelLibrary.hidden = recommendationActive;
-      }
-
       function setRecommendationsLoading(active) {
         els.recommendationLoading.classList.toggle("active", active);
         if (!active) {
@@ -1121,6 +1146,25 @@
           els.loadingProgressBar.style.width = "0%";
           els.loadingPhaseText.textContent = "Queued refresh job.";
         }
+      }
+
+      function setCitationBackfillLoading(active) {
+        els.citationBackfillLoading.classList.toggle("active", active);
+        if (!active) {
+          els.citationBackfillProgressText.textContent = "0%";
+          els.citationBackfillProgressBar.style.width = "0%";
+          els.citationBackfillPhaseText.textContent = "Queued citation backfill job.";
+          els.citationBackfillDetailText.textContent = "";
+        }
+      }
+
+      function updateCitationBackfillProgress(progress, message, currentPaper = "", currentAuthor = "") {
+        const normalized = Math.max(0, Math.min(100, Number(progress || 0)));
+        els.citationBackfillProgressText.textContent = `${normalized}%`;
+        els.citationBackfillProgressBar.style.width = `${normalized}%`;
+        els.citationBackfillPhaseText.textContent = message || "Backfilling author citations...";
+        const detail = [currentPaper, currentAuthor ? `author: ${currentAuthor}` : ""].filter(Boolean).join(" · ");
+        els.citationBackfillDetailText.textContent = detail;
       }
 
       function updateLoadingProgress(progress, message) {
@@ -1139,6 +1183,20 @@
           }
           if (status.status === "failed") {
             throw new Error(status.error || status.message || "Refresh failed.");
+          }
+          await new Promise((resolve) => setTimeout(resolve, 400));
+        }
+      }
+
+      async function pollCitationBackfillTask(taskId) {
+        while (true) {
+          const status = await request(`/projects/${state.selectedProjectId}/backfill-citations/status/${taskId}`);
+          updateCitationBackfillProgress(status.progress, status.message, status.current_paper, status.current_author);
+          if (status.status === "completed") {
+            return status.result;
+          }
+          if (status.status === "failed") {
+            throw new Error(status.error || status.message || "Citation backfill failed.");
           }
           await new Promise((resolve) => setTimeout(resolve, 400));
         }
@@ -1327,6 +1385,19 @@
         return `https://www.alphaxiv.org/abs/${paper.source_id}`;
       }
 
+      function formatPaperDate(paper) {
+        const raw = paper.publication_date || "";
+        if (raw && /^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+          const today = new Date();
+          const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+          if (paper.source === "openalex" && raw > todayString) {
+            return `scheduled: ${raw}`;
+          }
+          return raw;
+        }
+        return paper.year || "unknown date";
+      }
+
       function paperActionButtons(rec) {
         const statuses = [
           ["saved", "Save", "secondary"],
@@ -1364,7 +1435,7 @@
           <article class="recommendation">
             <div class="meta">score ${Number(rec.score).toFixed(1)} · ${rec.status}</div>
             <h3>${rec.paper.title}</h3>
-            <div class="meta">${rec.paper.publication_date || rec.paper.year || "unknown date"} · ${rec.paper.source}</div>
+            <div class="meta">${formatPaperDate(rec.paper)} · ${rec.paper.source}</div>
             <div class="meta" style="margin-top: 4px;">${rec.paper.authors || "Authors unavailable"}</div>
             <div class="meta" style="margin-top: 4px;">
               ${[
@@ -1373,6 +1444,11 @@
                 rec.paper.ccf_category || "",
                 rec.paper.presentation_type || "",
               ].filter(Boolean).join(" · ") || "Venue metadata pending"}
+            </div>
+            <div class="meta" style="margin-top: 4px;">
+              ${rec.paper.citation_sum_verified != null
+                ? `author citations ${rec.paper.citation_sum_verified} · verified authors ${rec.paper.verified_author_count || 0}/${rec.paper.total_author_count || "?"} · ${rec.paper.citation_match_quality || "unknown"}`
+                : "author citations unavailable"}
             </div>
             <p class="reason">${rec.reason}</p>
             <div class="row">
@@ -1403,7 +1479,7 @@
           <article class="recommendation">
             <div class="meta">status ${rec.status} · score ${Number(rec.score).toFixed(1)}</div>
             <h3>${rec.paper.title}</h3>
-            <div class="meta">${rec.paper.publication_date || rec.paper.year || "unknown date"} · ${rec.paper.source}</div>
+            <div class="meta">${formatPaperDate(rec.paper)} · ${rec.paper.source}</div>
             <div class="meta" style="margin-top: 4px;">${rec.paper.authors || "Authors unavailable"}</div>
             <div class="meta" style="margin-top: 4px;">
               ${[
@@ -1412,6 +1488,11 @@
                 rec.paper.ccf_category || "",
                 rec.paper.presentation_type || "",
               ].filter(Boolean).join(" · ") || "Venue metadata pending"}
+            </div>
+            <div class="meta" style="margin-top: 4px;">
+              ${rec.paper.citation_sum_verified != null
+                ? `author citations ${rec.paper.citation_sum_verified} · verified authors ${rec.paper.verified_author_count || 0}/${rec.paper.total_author_count || "?"} · ${rec.paper.citation_match_quality || "unknown"}`
+                : "author citations unavailable"}
             </div>
             <p class="reason">${rec.reason}</p>
             <div class="row">
@@ -1467,7 +1548,8 @@
           renderRecommendations([]);
           return;
         }
-        const items = await request(`/recommendations/project/${state.selectedProjectId}`);
+        const sortBy = encodeURIComponent(els.recommendationsSort.value);
+        const items = await request(`/recommendations/project/${state.selectedProjectId}?sort_by=${sortBy}`);
         renderRecommendations(items);
       }
 
@@ -1477,8 +1559,9 @@
           return;
         }
         const status = encodeURIComponent(els.libraryStatusFilter.value);
+        const sortBy = encodeURIComponent(els.librarySort.value);
         const query = encodeURIComponent(els.librarySearch.value.trim());
-        const items = await request(`/recommendations/project/${state.selectedProjectId}/library?status=${status}&query=${query}`);
+        const items = await request(`/recommendations/project/${state.selectedProjectId}/library?status=${status}&sort_by=${sortBy}&query=${query}`);
         renderPaperLibrary(items);
       }
 
@@ -1530,7 +1613,13 @@
         setActivePaperTab("library");
         await loadPaperLibrary();
       });
+      els.recommendationsSort.addEventListener("change", async () => {
+        await loadRecommendations();
+      });
       els.libraryStatusFilter.addEventListener("change", async () => {
+        await loadPaperLibrary();
+      });
+      els.librarySort.addEventListener("change", async () => {
         await loadPaperLibrary();
       });
       els.libraryRefresh.addEventListener("click", async () => {
@@ -1540,6 +1629,34 @@
         if (event.key === "Enter") {
           event.preventDefault();
           await loadPaperLibrary();
+        }
+      });
+      els.backfillCitations.addEventListener("click", async () => {
+        try {
+          if (!state.selectedProjectId) {
+            throw new Error("Create or select a project first.");
+          }
+          if (state.activeCitationTaskId) {
+            throw new Error("A citation backfill is already running.");
+          }
+          setCitationBackfillLoading(true);
+          setStatus("");
+          const job = await request(`/projects/${state.selectedProjectId}/backfill-citations/start`, {
+            method: "POST",
+          });
+          state.activeCitationTaskId = job.task_id;
+          updateCitationBackfillProgress(job.progress, job.message);
+          const result = await pollCitationBackfillTask(job.task_id);
+          await loadRecommendations();
+          await loadPaperLibrary();
+          setStatus(
+            `Citation backfill completed. Checked ${result.checked_papers}, updated ${result.updated_papers}, unknown ${result.unknown_papers}.`
+          );
+        } catch (error) {
+          setStatus(error.message, true);
+        } finally {
+          state.activeCitationTaskId = null;
+          setCitationBackfillLoading(false);
         }
       });
       els.assistantInput.addEventListener("input", renderSlashMenu);
@@ -1711,6 +1828,7 @@
       setActivePaperTab("recommendations");
       renderAssistantMessages();
       setAssistantBusy(false, "Ready.");
+      setCitationBackfillLoading(false);
       loadProjects().catch((error) => setStatus(error.message, true));
     </script>
   </body>
